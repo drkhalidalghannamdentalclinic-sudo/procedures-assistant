@@ -86,6 +86,8 @@ div.ln .bx{visibility:hidden}@media(max-width:600px){.sheet .ln{grid-template-co
 .bar i.p{background:color-mix(in srgb,var(--onfield) 38%,transparent)}
 .ops .pr{display:block;font:600 15px/1.5 "IBM Plex Sans Arabic",Tahoma,sans-serif}
 form .set input[type=number]{width:90px;height:44px;padding:6px 10px;flex:none}
+.fit.home{padding-block:14px 0;max-width:none}.fit .mode{margin-bottom:10px}.fit .ops{gap:8px}.fit .ops button{min-height:0;height:100%;padding:4px 14px;gap:12px;overflow:hidden}.fit .ops .n{font-size:calc(var(--f)*1.45);min-width:1.3em}.fit .ops .t{font-size:var(--f);line-height:1.25;overflow-wrap:normal}.fit .ops .pr{font-size:max(12px,calc(var(--f)*.6));line-height:1.2}.fit .sm2{display:none}@media(max-width:699px){.fit.home{padding:8px 10px 0}.fit .mode{display:none}.fit .ops{gap:5px}.fit .ops button{padding:1px 8px;gap:6px;border-radius:8px}.fit .ops .n{font-size:calc(var(--f)*1.2)}.fit .ops .t{line-height:1.15}}
+.noen .en,.noen .e2{display:none}.ln.flash{outline:4px solid var(--hot);outline-offset:-2px}
 .nh{display:flex;gap:10px}.nh textarea{font-weight:700;font-size:21px;border:0;padding:0;min-height:36px;margin:0}.del{min-height:36px;padding:2px 12px;margin:0 10px 8px;font-size:15px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .acct{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 form.acct{display:grid}.acct p{margin:0;font-size:16px}
@@ -146,7 +148,7 @@ const el=(t,p={},...k)=>{const e=document.createElement(t);for(const a in p)a in
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('ops.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('ops.'+k,JSON.stringify(v))}catch{}}};
 
 let own=[],loaded=false,db=null,S={view:'home',op:null,step:0,draft:null};
-const cfg=Object.assign({read:true,wake:false,tap:'paper',alert:true,rate:1,vol:1,zoom:1},ls.get('cfg',{}));
+const cfg=Object.assign({read:true,wake:false,tap:'paper',alert:true,rate:1,vol:1,zoom:1,fit:true,eng:true},ls.get('cfg',{}));
 /* An operation: {name, aliases, steps, at}. A step is text, {t, en, sec, loc} (loc = where the item is kept) or {ref: id}, which unrolls another list in place.
    kids: [ids] instead of steps = a menu of operations (stages: true = done in order). then: [ids] = menu shown after the last step.
    pre: true on a first step = a note shown before step 1 and not counted. hot: true or **words** in a step = marked in red on paper: shown in red, with a sound.
@@ -178,7 +180,7 @@ function applyUi(){const r=document.documentElement.style,c=ui.colors||{},put=(k
  put('--field',F);put('--onfield',F&&on(F));put('--num',F&&(lum(F)>.4?'var(--ink)':`light-dark(${F},color-mix(in srgb,${F} 35%,#ffffff))`));
  put('--hot',H);put('--onhot',H&&on(H));put('--red',R);put('--onred',R&&on(R));
  put('--soft',W&&`light-dark(${W},color-mix(in srgb,${W} 22%,#0b1719))`);put('--onsoft',W&&`light-dark(${on(W)},#e8f3f2)`);
- r.setProperty('--z',cfg.zoom);document.title=T('homeTitle')||'مساعد العمليات'}
+ r.setProperty('--z',cfg.zoom);document.documentElement.classList.toggle('noen',!cfg.eng);if(cfg.theme)document.documentElement.dataset.theme=cfg.theme;document.title=T('homeTitle')||'مساعد العمليات'}
 let uiSaving=Promise.resolve();
 function setUi(part,k,v){const p={...(ui[part]||{})};if(v==null)delete p[k];else p[k]=v;return saveUi({...ui,[part]:p})}
 function saveUi(u){ui=u;applyUi();const say=t=>{const m=$('saved');if(m)m.textContent=t};say('');return uiSaving=uiSaving.then(()=>store({...u,ui:true},'ui')).then(()=>say('اتحفظ'),e=>say(why(e,'متحفظش. جرّب تاني.')))}
@@ -189,7 +191,7 @@ const NUM={};
 `واحد واحده الاول الاولي اولي وان one|اتنين اثنين اثنان التانيه الثانيه تانيه ثانيه two|تلاته ثلاثه تلات التالته الثالثه تالته three|اربعه اربع الرابعه رابعه four|خمسه خمس الخامسه خامسه five|سته ست السادسه السته six|سبعه سبع السابعه seven|تمانيه ثمانيه تمنيه التامنه الثامنه eight|تسعه تسع التاسعه nine|عشره عشر العاشره ten|حداشر احداشر|اتناشر اثناشر|تلتاشر تلاتاشر|اربعتاشر|خمستاشر|ستاشر|سبعتاشر|تمنتاشر تمانتاشر|تسعتاشر|عشرين`.split('|').forEach((g,i)=>g.split(' ').forEach(w=>NUM[w]=i+1));
 Object.assign(NUM,{تلاتين:30,ثلاثين:30,اربعين:40,خمسين:50});
 const numOf=ws=>{ // the whole list of words must be one number
- if(ws.length===1){const w=ws[0];return /^\d+$/.test(w)?+w:NUM[w]||null}
+ if(ws.length===1){const w=ws[0];return /^\d+$/.test(w)?+w:NUM[w]||(w[0]==='ل'&&(NUM[w.slice(1)]||+w.slice(1)))||null}
  if(ws.length===2&&ws[1][0]==='و'){const a=NUM[ws[0]],b=NUM[ws[1].slice(1)];if(a<10&&b>=20)return a+b}
  return null};
 const lev=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=c}return p[b.length]};
@@ -202,7 +204,13 @@ const sim=(a,b)=>{a=bare(a);b=bare(b);return 1-lev(a,b)/Math.max(a.length,b.leng
 const vb=(roots,end='')=>`(?:و|ف)?(?:ه|ح|ب)?(?:ا|ت|ي|ن)?(?:${roots})(?:ي|و)?(?:هالي|هولي|هملي|لي|لنا|ني|نا|ها|ه|هم|لك)?${end}`;
 const IDEAS=[
  ['STEPWISE','خطوه (?:ب ?|و)?خطوه|(?:واحده|وحده) (?:ب ?|و)?(?:واحده|وحده)|خطوه ورا (?:خطوه|التانيه)'],
- ['HELP','(?:ممكن |اقدر )?(?:اقول|اقولك|اطلب|بتفهم|تفهم|بتعرف تعمل) ايه|(?:ال)?اوامر(?: الصوتيه)?|(?:ال)?مساعده|ساعدني'],
+ ['HELP','(?:ممكن |اقدر )?(?:اقول|اقولك|اطلب|بتفهم|تفهم|بتعرف تعمل) ايه|(?:و)?(?:ال)?اوامر(?: الصوتيه)?|(?:ال)?مساعده|ساعدني'],
+ ['FIT','(?:ال)?(?:كل|جميع) (?:ال)?عمليات(?: كلها)?(?: (?:علي|في) (?:ال)?(?:صفحه|شاشه))?|(?:ال)?عمليات كلها(?: (?:علي|في) (?:ال)?(?:صفحه|شاشه))?|(?:ال)?شاشه كلها|(?:من غير|بدون) (?:سكرول|نزول)|في شاشه واحده'],
+ ['BOTTOM','(?:ل|لحد )?(?:اخر|نهايه) (?:ال)?(?:صفحه|شاشه|ورقه|قايمه)|(?:ل)?تحت خالص'],['TOP','(?:ل)?اول (?:ال)?(?:صفحه|شاشه|ورقه|قايمه)|(?:ل)?فوق خالص'],
+ ['REST','الباقي(?! كام)|(?:ال)?باقي (?:ال)?(?:عمليات|شاشه|صفحه|قايمه|خطوات|ورقه|كلام)|بقيه (?:ال)?(?:عمليات|شاشه|صفحه|قايمه|خطوات|ورقه|كلام)|(?:اللي )?(?:مستخبي(?:ه|ين)?|مش (?:باين|باينه|ظاهر|ظاهره))'],
+ ['THEME','(?:ال)?(?:وضع|شاشه|لون) (?:ال)?(?:ليلي|غامق|غامقه|ضلمه|اسود|نهاري|فاتح|فاتحه|منور|منوره|ابيض)|(?:ال)?(?:دارك|لايت) مود'],['RELOAD','(?:حدث|حدثي|ريفرش|اعمل ريفرش|اعد تحميل|حمل)(?: (?:ال)?(?:صفحه|شاشه|برنامج))?(?: تاني)?'],['FULL','(?:ملي |ملو )(?:ال)?شاشه|فول سكرين|(?:ال)?شاشه كامله'],
+ ['ENG','(?:ال)?انجليزي|(?:ال)?انجليزيه'],['DATE','(?:ال)?تاريخ|النهارده كام|انهارده كام'],['WARNING','(?:ال)?(?:تنبيه|تنبيهات)'],['COLORS','(?:ال)?(?:الوان|عناوين)'],
+ ['SIDES','(?:ال)?(?:جانبي|جانبيه|سايد)|(?:ال)?حاجات (?:ال)?جانبيه'],['HOTS','(?:ال)?(?:مهم|مهمه)|(?:ال)?(?:حمرا|احمر)'],['AUTO','لوحد(?:ها|ك|ه)|اوتوماتيك|باستمرار|علي طول'],['NAMES','(?:ال)?(?:اسم|اسماء|اسامي)'],
  ['MENU','(?:ال|لل)?(?:قايمه|صفحه|شاشه|واجهه) (?:ال)?(?:رييسيه|رييسي|اولي|عمليات)|(?:ال|لل)?رييسيه|(?:كل |قايمه |ل)?(?:ال|لل)?عمليات(?: كلها)?|(?:ال|لل)?(?:قايمه|هوم)|home|menu|منيو|المنيو'],
  ['TABLE','(?:ال|لل)?جدول(?: (?:ال)?اسبوع(?:ي)?)?(?: (?:ال)?داخلي)?'],
  ['DEV','(?:ال)?اجهزه (?:ال)?(?:مطلوب |محتاجه |عايزه )?(?:شحن(?:ها)?|تتشحن)|شحن (?:ال)?اجهزه|(?:ليسته|قايمه) (?:ال)?(?:شحن|اجهزه)|(?:ال|لل)اجهزه'],
@@ -228,7 +236,7 @@ const IDEAS=[
  ['EDIT','(?:و)?(?:ا|ت|ن)?(?:عدل|غير|صلح)(?:ي)?(?:لي|ها|ه|هالي)?|(?:ال)?تعديل(?:ات)?'],
  ['SAVE',vb('حفظ')+'|سيف|save'],['CANCEL','(?:ا|ت)?لغي|الغاء|كانسل|cancel'],
  ['ADD','(?:ا|ت|ن)?(?:ضيف|زود)(?:لي)?|اضافه'],
- ['MARK','(?:و)?(?:ا|ت|ن)?علم(?:ي)?(?:لي)?(?: علي(?:ها|ه))?|(?:حط(?:ي)? )?(?:ال)?علامه(?: عليها)?|(?:ال)?علامات'],['MISS','(?:ال|اللي )?ناقص(?:ه|نا|ني)?|(?:اللي )?(?:ل?سه )?(?:متعمل(?:ت)?ش|متحضر(?:ت)?ش|متعلم(?:ت)?ش(?: عليها| عليه)?|محضرنا(?:ه|ها)?ش)'],
+ ['MARK','(?:و)?(?:ا|ت|ن)?علم(?:ي)?(?:لي)?(?: علي(?:ها|ه))?|(?:حط(?:ي)? )?(?:ال)?علامه(?: عليها)?|(?:ال)?علامات'],['MISS','(?:ال|لل|اللي )?ناقص(?:ه|نا|ني)?|(?:اللي )?(?:ل?سه )?(?:متعمل(?:ت)?ش|متحضر(?:ت)?ش|متعلم(?:ت)?ش(?: عليها| عليه)?|محضرنا(?:ه|ها)?ش)'],
  ['DONE','(?:انا |احنا )?خلص(?:ت|نا)(?:ها|ه)?|خلصت|تم(?:ت)?|تمام خلصت|عمل(?:ت|نا)ها|جه?زت(?:ها|ه)|حضرت(?:ها|ه)|حطيت(?:ها|ه)'],
  ['SKIP',vb('عدي|فوت|تخطي')+'|سكيب|skip'],
  ['AGAIN','(?:مره |كمان )(?:تانيه|مره)|(?:من )?تاني'],
@@ -236,10 +244,10 @@ const IDEAS=[
  ['READ',vb('قرا|قول|سمعني|سمعنا')],
  ['WHERE','(?:هي |هو |ده |دي )?(?:موجود(?:ه)? |الاقي(?:ها|ه) |اجيب(?:ها|ه) |محطوط(?:ه)? )?(?:فين|منين)|(?:ال)?مكان(?:ها|ه)?'],
  ['LEFT','فاضل(?: ?لي| ?لنا)?|باقي|متبقي|اتبقي|فضل|لسه'],['HOWMANY','كام|قد ايه|عدد'],
- ['PAPER','(?:ال|لل|ك)?ورقه|(?:ال)?شيت'],['ALL','(?:كل(?:ها|ه|هم)?|كامل(?:ه)?|مكتوب(?:ه)?|بالكامل|الباقي)'],
- ['STEPS2','(?:ب)?(?:ال)?خطوتين'],['STEPS','(?:ال|لل)?خطوات'],['STEP','(?:ال|لل|ل)?خطوه'],['STAGE','(?:ال|لل)?مرحله'],
+ ['PAPER','(?:ال|لل|ك)?ورقه|(?:ال)?شيت'],['ALL','(?:(?:ال|لل)?كل(?:ها|ه|هم)?|كامل(?:ه)?|مكتوب(?:ه)?|بالكامل|الباقي)'],
+ ['PAGE','(?:ال|لل)?(?:صفحه|شاشه)'],['STEPS2','(?:ب)?(?:ال)?خطوتين'],['STEPS','(?:ال|لل)?خطوات'],['STEP','(?:ال|لل|ل)?خطوه'],['STAGE','(?:ال|لل)?مرحله'],
  ['OPW','(?:ال|لل|ل)?عمليه'],['NO','رقم|نمره'],['OTHER','(?:غير(?:ها|ه)|جديده|مختلفه)'],
- ['DOWN',vb('نزل')+'(?: تحت)?|تحت|سكرول'],['UP','(?:ا)?طلع(?! بره)(?: لفوق| فوق)?|فوق'],
+ ['DOWN',vb('نزل')+'(?: ل?تحت)?|ل?تحت|سكرول'],['UP','(?:ا)?طلع(?! بره)(?: ل?فوق)?|ل?فوق'],
  ['STOP',vb('قفل|وقف|طفي|بطل|نهي')+'|انهاء'],['EXIT','(?:ال)?خروج|(?:ا|ن)?خرج|اطلع بره'],['DEL',vb('مسح|شيل')],
  ['BACK',vb('رجع')+'|(?:ال)?رجوع|back'],['CONT',vb('كمل|واصل')+'|استمر'],
  ['START','(?:ا|ن|ت|ه?ن)?بد(?:ا|اي|ي)|ابتدي|يلا نبدا'],
@@ -248,7 +256,7 @@ const IDEAS=[
  ['WANT','عا(?:ي|و)ز(?:ه|ين)?|محتاج(?:ه|ين)?|نفسي'],
  ['WHAT','(?:هو |هي )?(?:ايه|اي)(?: هي| هو)?|اني|انهي']
 ].map(([k,r])=>[k,new RegExp(`(?<= )(?:${r})(?= )`,'g')]);
-const STOPW=new Set('ممكن يا ريت ياريت لو سمحت سمحتي سمحتو من فضلك فضلكم بعد اذنك طيب طب خلاص يلا دلوقتي دلوقت بقي اوك اوكي ok معلش بس كده كدا انا احنا انت عايزك عاوزك محتاجك علي الي ل في ع ده دي دول هنا برضو كمان حاليا خليك خلينا خلي تقدر عشان ليا لي لينا لنا معايا هو هي ان انك و شويه تاني اللي الي بالظبط حضرتك'.split(' '));
+const STOPW=new Set('ممكن يا ريت ياريت لو سمحت سمحتي سمحتو من فضلك فضلكم بعد اذنك طيب طب خلاص يلا دلوقتي دلوقت بقي اوك اوكي ok معلش بس كده كدا انا احنا انت عايزك عاوزك محتاجك علي الي ل في ع ده دي دول هنا برضو كمان حاليا خليك خلينا خلي تقدر عشان ليا لي لينا لنا معايا هو هي ان انك و شويه تاني اللي الي بالظبط حضرتك عندك'.split(' '));
 const ideas=ws=>{let t=' '+ws.join(' ')+' ';for(const [k,r] of IDEAS)t=t.replace(r,`§${k}`);
  const C=new Set,N=[],U=[];let run=[];const flush=()=>{while(run.length){const two=run.length>1&&numOf(run.slice(0,2)),one=numOf(run.slice(0,1));if(two){N.push(two);run=run.slice(2)}else{one?N.push(one):U.push(run[0]);run=run.slice(1)}}};
  for(const w of t.trim().split(/\s+/)){if(w[0]==='§'){flush();C.add(w.slice(1))}else if(STOPW.has(w))flush();else run.push(w)}
@@ -291,7 +299,8 @@ function parse(raw){
   if(has('MIC')&&any('STOP'))return{k:'micoff'};
   if(has('SLEEP')&&only('SLEEP'))return{k:'sleep'};
   if(has('STOP')&&/قراءه/.test(t))return{k:'quiet'};
-  if(has('SOUND')||any('MUTE','LOUD','SOFT','FAST','SLOW')&&only('MUTE','LOUD','SOFT','FAST','SLOW','READ')){
+  if(any('SLOW')&&has('DOWN'))return{k:'auto'};
+  if(has('SOUND')&&v!=='more'||has('SOUND')&&!only('SOUND','OPEN')||any('MUTE','LOUD','SOFT','FAST','SLOW')&&only('MUTE','LOUD','SOFT','FAST','SLOW','READ')){
    if(any('LOUD','BIG','ADD'))return{k:'vol',d:.25};if(any('SOFT','SMALL'))return{k:'vol',d:-.25};if(has('FAST'))return{k:'rate',d:.15};if(has('SLOW'))return{k:'rate',d:-.15};
    if(any('MUTE','STOP','DEL'))return{k:'mute'};if(any('OPEN','START','BACK'))return{k:'unmute'}}
   if(any('BIG','SMALL')&&only('BIG','SMALL','FONT'))return{k:'zoom',d:has('BIG')?.15:-.15};
@@ -300,16 +309,39 @@ function parse(raw){
   if(has('QUIET')||has('STOP')&&only('STOP','READ')||has('STOP')&&/قراءه/.test(t))return{k:'quiet'};
   if(has('HELP'))return{k:'help'};
   if(has('SETTINGS'))return{k:'more'};
+  if(has('RELOAD'))return{k:'reload'};
+  if(has('FULL'))return{k:'full'};
+  if(has('THEME'))return{k:'theme',dark:/ليلي|غامق|ضلمه|اسود|دارك/.test(t)};
+  if(has('DATE'))return{k:'date'};
+  if(has('ENG')&&any('STOP','DEL','CANCEL','OPEN','BACK','DO'))return{k:'eng',on:!any('STOP','DEL','CANCEL')};
+  if(has('WARNING')&&any('STOP','DEL','CANCEL','MUTE','OPEN','BACK','TASKS'))return{k:'alert',on:any('OPEN','BACK','TASKS')};
+  if(v==='more'){if(has('COLORS'))return{k:'tab',tab:'look'};if(has('SOUND')&&!any('STOP','MUTE'))return{k:'tab',tab:'voice'};if(has('EDIT')&&has('OPW'))return{k:'tab',tab:'ops'}}
+  // Moving around a long screen
+  if(any('FIT','MENU')&&/عمليات/.test(t)&&any('NAMES','WHAT','READ'))return{k:'names'};
+  if(has('FIT'))return{k:'fit'};
+  if(has('BOTTOM'))return{k:'bottom'};if(has('TOP'))return{k:'top'};
+  if(any('DOWN','UP')&&!N.length&&!any('STEP','SKIP')){const small=/شويه|حبه|سنه/.test(t);if(has('DOWN')&&any('AUTO','SLOW'))return{k:'auto'};return{k:has('DOWN')?'down':'up',small}}
+  if(has('REST')&&!any('SKIP','READ','LEFT','MARK'))return{k:'down'};
+  if(has('PAGE')&&any('NEXT','PREV','BACK','CONT'))return{k:any('NEXT','CONT')?'down':'up'};
  }
  if(v==='edit')return null;
  const guarded=/run|paper|table|check/.test(v)&&!(v==='run'&&cur()&&S.step>=flat(cur()).length);
  const verb=any('OPEN','GO','EDIT','START','BACK')||has('OPW')&&any('WANT','DO');
  if(clear&&has('EDIT')&&any('TABLE','DEV'))return{k:'editop',id:own.find(o=>has('TABLE')?o.table:o.check)?.id};
+ if(has('ADD')&&timer&&seconds(t))return{k:'timeradd',s:seconds(t)};
  // Ticks on the steps of the open operation
  if((v==='run'||v==='paper')&&cur()){
   if(/^(?:ابدا |افتح |دي )?(?:حاله|مريض|عيان) (?:جديد|جديده|تاني|تانيه)$/.test(t)||has('DEL')&&/العلامات/.test(t)&&!U.length)return{k:'newcase'};
-  if(clear&&has('MISS'))return{k:'missing'};
+  if(clear&&has('MISS')&&!any('GO','BACK','NEXT'))return{k:'missing'};
+  if(clear&&any('SIDES','HOTS')&&any('WHAT','OPEN','READ','STEPS','ALL'))return{k:has('SIDES')?'sides':'hots'};
+  if(clear&&has('READ')&&N.length===2)return{k:'readrange',a:N[0],b:N[1]};
+  if(clear&&has('CONT')&&(has('READ')||/قراءه/.test(t)))return{k:'readmore'};
+  if(clear&&has('READ')&&has('MENU'))return{k:'readsec'};
+  if(clear&&v==='paper'&&N.length===1&&any('STEP','NO')&&!any('MARK','DONE'))return{k:has('READ')?'readrange':'goline',a:n,b:n,n};
   const off=any('DEL','CANCEL');
+  if(clear&&any('GO','BACK','OPEN','NEXT')&&has('MISS'))return{k:'gomiss'};
+  if(clear&&has('MARK')&&(any('ALL','FIRST','REST')&&!N.length||has('MENU')))return{k:'markall',on:!off,sec:has('MENU')||/قايمه/.test(t)};
+  if(clear&&has('MARK')&&N.length===2)return{k:'markrange',on:!off,a:N[0],b:N[1]};
   if(clear&&has('MARK')&&!N.length)return{k:'mark',on:!off};
   if(clear&&has('DONE')&&v==='run')return{k:'done'};
   const R=/^(?:و?علم|تم|تمت|حضرت|حضرنا|جهزت|جهزنا|جبت|جبنا|حطيت|حطينا|خلصت|شيل|الغي|علامه|علامه)$/,E=/^(?:اتحضر|اتحضرت|اتحضروا|جاهز|جاهزه|جاهزين|اتعمل|اتعملت|اتجهز|اتجهزت|تمام|موجود|موجوده|تم|خلص|خلصت)$/;
@@ -334,6 +366,9 @@ function parse(raw){
  if(clear){
   if(has('STAGE')&&!n){if(has('NEXT'))return{k:'stage',d:1};if(any('PREV','BACK'))return{k:'stage',d:-1}}
   if(has('MENU'))return has('NEXT')||has('SKIP')?{k:'skip'}:{k:'list'};
+  if(has('OPW')&&has('PREV')||has('OPW')&&has('LAST'))return{k:'lastop'};
+  if(has('OPW')&&has('NEXT'))return{k:'nextop'};
+  if(has('OPW')&&(any('NAMES')||has('WHAT')&&!any('NEXT','PREV')))return{k:'whatop'};
   if(has('OPW')&&/عمليه تاني/.test(t))return{k:'list'};
   if(has('OPW')&&!n){if(has('EDIT')&&!has('OTHER'))return/^غير/.test(t)?{k:'list'}:{k:'editcur'};if(has('CONT'))return{k:'resume'};if(any('STOP','OPEN','OTHER','AGAIN','WANT')||/تانيه/.test(t))return{k:'list'}}
   if(has('EDIT'))return only('EDIT','STEP','OPW','PAPER','WANT')?{k:v==='run'||v==='paper'?'editcur':'more'}:null;
@@ -399,8 +434,9 @@ async function speak(t,delay=0){
  hush();const id=speakId,v=arVoice();
  if(delay)await wait(delay);
  if(!cfg.read)return;
- for(const line of [].concat(t).filter(Boolean)){
+ for(const x of [].concat(t).filter(Boolean)){
   if(id!==speakId)return;
+  const line=x.t??x;if(x.i!=null)lastRead=x.i;
   spoken=new Set(norm(line).split(' '));quietAt=Date.now()+3000+line.length*110/cfg.rate;
   if(v)await new Promise(r=>{const u=new SpeechSynthesisUtterance(line);u.voice=v;u.lang=v.lang;u.rate=cfg.rate;u.volume=cfg.vol;u.onend=r;u.onerror=e=>{if(e.error==='not-allowed')warn(LOCKED);r()};window._u=u;synth.speak(u);setTimeout(r,8000+line.length*200)});
   else if(tts)try{await tts.speak(line,{language:'ar',rate:Math.min(1.5,Math.max(.7,cfg.rate))})}catch{return}
@@ -458,17 +494,27 @@ function hear(alts){
  heard(t,!!c&&c.k!=='no');if(c)act({...c,t})}
 
 /* ---------- Actions ---------- */
-const reply=t=>{$('heard').textContent=[].concat(t).join(' ');speak(t)};
+const reply=t=>{$('heard').textContent=[].concat(t).join(' ').slice(0,160);speak(t)};
 const save=()=>ls.set('pos',S.op?{op:S.op,step:S.step,at:Date.now()}:null);
 const lineOf=(x,sec)=>plain((sec?x.sec+'. ':'')+x.t+(x.side?'. جانبي.':'')+(x.loc?`. ${T('place')}: ${x.loc}`:''));
 const readStep=()=>{const o=cur();if(!o)return;const f=flat(o),x=f[S.step];
  if(!x){const st=stage(o.id);speak(st?.next?T('stageDone'):T('done'));return}
  const line=lineOf(x,x.sec&&x.sec!==f[S.step-1]?.sec);
  if(x.hot&&cfg.alert){hush();alertTone();speak([T('impSay'),line],950)}else speak(line)};
-const readAll=o=>speak(flat(o).flatMap((x,i,f)=>[x.hot&&cfg.alert?T('impSay'):'',lineOf(x,x.sec&&x.sec!==f[i-1]?.sec)]));
+// Reading a stretch of steps remembers where it got to, so "كمل القراءة" goes on from there.
+const readAll=(o,a=0,b=1e9)=>speak(flat(o).flatMap((x,i,f)=>i<a||i>b?[]:[x.hot&&cfg.alert?T('impSay'):'',{t:lineOf(x,i===a?x.sec:x.sec&&x.sec!==f[i-1]?.sec),i}]));
+/* Moving a long screen without touching it */
+const root=()=>document.scrollingElement;
+let gliding=0;const stopGlide=()=>{cancelAnimationFrame(gliding);gliding=0};
+function glide(){stopGlide();let y=root().scrollTop,last=performance.now();const go=t=>{y+=(t-last)*.045;last=t;root().scrollTop=y;gliding=y<root().scrollHeight-innerHeight?requestAnimationFrame(go):0};gliding=requestAnimationFrame(go)}
+function scroll(d){stopGlide();const r=root(),max=r.scrollHeight-innerHeight;if(max<8||d>0&&r.scrollTop>=max-4||d<0&&r.scrollTop<=4){beep(300);$('heard').textContent=max<8?'كل حاجة ظاهرة على الشاشة':d>0?'ده آخر الشاشة':'ده أول الشاشة';return}
+ beep();const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;r.scrollTo({top:Math.abs(d)>50?d>0?max:0:r.scrollTop+innerHeight*d,behavior:smooth?'smooth':'auto'})}
+function goLine(n){const e=[...document.querySelectorAll('.ln')].find(e=>e.querySelector('.no').textContent===String(n));if(!e){beep(300);return}beep();e.scrollIntoView({block:'center'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),2500)}
+const listOut=(l,none)=>reply(l.length?[l.length+':',...l.slice(0,20).map(x=>plain(x.t))]:none);
 const menu=(kids,title,after=false)=>{S={view:'pick',op:null,step:0,draft:null,kids,title,after};draw();speak(title)};
+let lastOp=null,lastRead=0;
 const tap=id=>open(id,0,cfg.tap==='paper');
-function open(id,step=0,paper=false){const o=byId(id);if(!o){beep(300);reply('مفيش عملية بالرقم ده');return}
+function open(id,step=0,paper=false){const o=byId(id);if(o&&S.op&&S.op!==id&&byId(S.op))lastOp=S.op;if(!o){beep(300);reply('مفيش عملية بالرقم ده');return}
  if(o.kids)return menu(o.kids,o.name);
  // Chosen right after its shared list was finished: start at its own first step, not at that list again.
  if(S.view==='pick'&&S.after&&S.kids.includes(id)){const from=own.find(x=>x.then?.includes(id)),mine=new Set(keyed(o).map(x=>x.key)),d=from?ticks(from.id).filter(k=>mine.has(k)):[];if(d.length)setTicks(id,[...new Set([...ticks(id),...d])]);step=Math.max(0,flat(o).findIndex(x=>!x.sec))}
@@ -503,7 +549,7 @@ function move(n){const o=cur();if(!o)return;const L=flat(o).length;
  if(n===L&&o.then)return menu(o.then,T('which'),true);
  draw();readStep()}
 const setCfg=(k,x)=>{cfg[k]=x;ls.set('cfg',cfg);applyUi()}, clampN=(x,a,b)=>Math.min(b,Math.max(a,Math.round(x*100)/100));
-const goHome=()=>{hush();S={view:'home',op:S.op,step:S.step,draft:null};draw();scrollTo(0,0)};
+const goHome=()=>{hush();stopGlide();S={view:'home',op:S.op,step:S.step,draft:null};draw();scrollTo(0,0)};
 function act(c){
  const run=S.view==='run'&&cur(),k=c.k,o=run||(S.view==='paper'||S.view==='check'||S.view==='table')&&cur()||null;
  const settings=tab=>{hush();S={...S,view:'more',tab,draft:null};draw();scrollTo(0,0)};
@@ -512,7 +558,14 @@ function act(c){
  case'sleep':asleep=true;hush();beep(440);bar();return;
  case'wake':asleep=false;beep();bar();return;
  case'micoff':beep(440);toggle(false);return;
- case'quiet':hush();return;
+ case'quiet':stopGlide();hush();return;
+ case'timeradd':timerOn(Math.max(0,Math.ceil((timer-Date.now())/1000))+c.s);beep();return;
+ case'reload':if(window.top===window)location.reload();else{beep(300);$('heard').textContent='التحديث بالصوت شغال على لينك جيت هاب بس'}return;
+ case'full':beep(300);reply('المتصفح مش بيسمح بملء الشاشة بالصوت. دوس F11 مرة واحدة');return;
+ case'theme':setCfg('theme',c.dark?'dark':'light');beep();return;
+ case'eng':setCfg('eng',c.on);beep();return;
+ case'alert':setCfg('alert',c.on);reply(c.on?'التنبيه اشتغل':'التنبيه اتقفل');return;
+ case'date':reply('النهارده '+new Intl.DateTimeFormat('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(new Date));return;
  case'timer':beep();timerOn(c.s);reply('المؤقت بدأ: '+say2(c.s));return;
  case'timeroff':beep();timerOff();hush();return;
  case'timerleft':reply(timer?'فاضل '+say2(Math.max(0,Math.ceil((timer-Date.now())/1000))):'مفيش مؤقت شغال');return;
@@ -520,7 +573,11 @@ function act(c){
  case'mute':case'unmute':setCfg('read',k==='unmute');hush();beep();if(S.view==='more')draw();return;
  case'vol':setCfg('vol',clampN(cfg.vol+c.d,.25,1));reply(c.d>0?cfg.vol>=1?'ده أعلى صوت في البرنامج. علّي صوت الجهاز':'عليت الصوت':'وطيت الصوت');return;
  case'rate':setCfg('rate',clampN(cfg.rate+c.d,.6,1.6));reply(c.d>0?'هقرا أسرع':'هقرا أبطأ');return;
- case'zoom':setCfg('zoom',clampN(cfg.zoom+c.d,.7,1.6));beep();return;
+ case'down':case'up':scroll((k==='down'?1:-1)*(c.small?.3:.75));return;
+ case'bottom':scroll(99);return;
+ case'top':scroll(-99);return;
+ case'auto':beep();glide();return;
+ case'zoom':if(S.view==='home'){setCfg('fit',c.d<0);beep();draw();return}setCfg('zoom',clampN(cfg.zoom+c.d,.7,1.6));beep();return;
  case'hi':beep();return;
  case'save':document.querySelector('#main form')?.requestSubmit();return;
  case'cancel':$('f-cancel')?.click();return;
@@ -532,7 +589,7 @@ function act(c){
  // Editing starts from the settings screen only, so a stray word or touch on an open operation changes nothing.
  case'editop':beep();if(S.view==='more')edit(byId(c.id));else settings('ops');return;
  case'editcur':beep();settings('ops');return;
- case'amb':beep(600);reply('تقصد '+c.list.map(o=>o.name).join('، ولا ')+'؟');return;
+ case'amb':if(c.list.every(o=>o.id&&byId(o.id))){beep(600);menu(c.list.map(o=>o.id),'تقصد أنهي؟');return}beep(600);reply('تقصد '+c.list.map(o=>o.name).join('، ولا ')+'؟');return;
  case'find':{beep();const L=c.list,x=L.find(i=>i.loc);reply(x?`${x.name}، ${T('place')}: ${x.loc}`:`مكان ${L[0].name} لسه مش مكتوب. زوّده من الإعدادات`);return}
  case'week':case'today':case'day':case'note':{beep();const w=own.find(o=>o.table);if(!w)return;if(S.view!=='table'){S={view:'table',op:w.id,step:0,draft:null};draw();scrollTo(0,0)}
   if(k==='note'){const x=w.table.notes.find(n=>norm(n.h).includes(c.h));if(x)speak([x.h,...x.t.split(/[–\n]/)])}else readDay(c.d);return}
@@ -540,15 +597,32 @@ function act(c){
  case'chargeleft':{const w=own.find(o=>o.check);if(!w)return;beep();if(S.view!=='check')open(w.id);const d=ticks(w.id),l=items(w).filter(x=>!d.includes(x.name));reply(l.length?['فاضل '+l.length+':',...l.map(x=>x.name)]:'كل الأجهزة اتشحنت');return}
  case'untick':beep();tick(S.op,null);return;
  case'tick':beep();tick(S.op,c.name,!c.off);return;
- case'down':case'up':beep();scrollBy({top:innerHeight*(k==='down'?.7:-.7),behavior:'smooth'});return;
  case'more':settings('ops');return;
  case'help':settings('voice');return;
  case'list':beep();goHome();return;
+ case'fit':beep();setCfg('fit',true);goHome();S.fit=true;draw();return;
+ case'names':beep();if(S.view!=='home')goHome();speak(home().map((o,i)=>`${i+1}. ${o.name}`));return;
+ case'tab':beep();settings(c.tab);return;
+ case'lastop':beep();if(lastOp&&byId(lastOp))open(lastOp);else reply('مفيش عملية قبلها');return;
+ case'nextop':{const L=home(),x=o&&L[L.indexOf(o)+1];if(x){beep();open(x.id)}else beep(300);return}
+ case'whatop':reply(o?`${o.name}${o.steps?`، فيها ${flat(o).filter(x=>!x.pre).length} خطوة`:''}`:`إنت في القائمة الرئيسية، فيها ${home().length} عملية`);return;
+ case'sides':if(o?.steps){beep();listOut(flat(o).filter(x=>x.side),'مفيش حاجات جانبية هنا')}return;
+ case'hots':if(o?.steps){beep();listOut(flat(o).filter(x=>x.hot),'مفيش خطوات مهمة متعلّمة هنا')}return;
+ case'readrange':if(o?.steps){beep();const z=offs(flat(o));readAll(o,Math.min(c.a,c.b)-1+z,Math.max(c.a,c.b)-1+z)}return;
+ case'readmore':if(o?.steps){beep();readAll(o,lastRead)}return;
+ case'readsec':if(o?.steps){beep();const f=flat(o);let a=S.view==='run'?S.step:0,b=a;while(a>0&&f[a-1].sec===f[a]?.sec)a--;while(f[b+1]&&f[b+1].sec===f[b].sec)b++;readAll(o,a,b)}return;
+ case'goline':goLine(c.n);return;
+ case'gomiss':if(o?.steps){const l=leftOf(o),x=S.view==='run'&&l.find(x=>x.i>S.step)||l[0];if(!x){reply('كله تمام، مفيش حاجة ناقصة');return}beep();if(S.view==='paper')goLine(x.i+1-offs(flat(o)));else move(x.i)}return;
+ case'markall':case'markrange':if(o?.steps){const f=keyed(o),z=offs(f),s=S.view==='run'?f[S.step]?.sec:null,pick=f.filter((x,i)=>!x.pre&&(k==='markrange'?i>=Math.min(c.a,c.b)-1+z&&i<=Math.max(c.a,c.b)-1+z:!c.sec||s==null||x.sec===s)).map(x=>x.key),d=ticks(o.id).filter(x=>!pick.includes(x));beep(c.on?1040:520);setTicks(o.id,c.on?[...d,...pick]:d);S.view==='paper'?showTicks():draw();$('heard').textContent=(c.on?'✓ اتعلّم على ':'اتشالت علامة ')+pick.length+' خطوة'}return;
  case'readall':if(o?.steps&&!o.check){beep();readAll(o)}else if(o?.table)readDay();return;
  case'newcase':if(o?.steps){beep();tick(o.id,null);if(S.view==='run')move(0)}return;
  case'missing':if(o?.steps){beep();const l=leftOf(o);reply(l.length?['ناقص '+l.length+':',...l.slice(0,15).map(x=>plain(x.t)),l.length>15?'والباقي على الشاشة':'']:'كله تمام، مفيش حاجة ناقصة');if(S.view==='run'&&l.length>15){S.view='paper';draw()}}return;
  case'mark':{const f=o?.steps&&keyed(o),x=f&&(c.key?f.find(x=>x.key===c.key):S.view==='run'&&f[S.step]);if(!x||x.pre)return;beep(c.on?1040:520);tick(o.id,x.key,c.on);$('heard').textContent=(c.on?'✓ اتعلّم على: ':'اتشالت علامة: ')+plain(x.t);return}
  case'stage':{const st=o&&stage(o.id),x=st&&byId(st.g.kids[st.n-1+c.d]);if(x){beep();open(x.id)}else beep(300);return}}
+ // On a long screen "اللي بعدها" shows the next part of it.
+ if(k==='next'&&S.view!=='run'&&root().scrollHeight-innerHeight-root().scrollTop>8){scroll(.75);return}
+ if(k==='last'&&S.view!=='run'){scroll(99);return}
+ if(S.view==='home'&&(k==='paper'||k==='steps')){beep();setCfg('tap',k);draw();return}
  if(S.view==='paper'){if(k==='steps'||k==='first'){beep();open(S.op)}else if(k==='prev'){beep();goHome()}else if(k==='goto'){beep();open(S.op,c.n-1)}else if(k==='repeat'){beep();readAll(o)}return}
  if(S.view==='table'||S.view==='check'){if(k==='prev'){beep();goHome()}else if(k==='repeat')S.view==='table'?readDay():act({k:'chargeleft'});return}
  if(S.view==='pick'){if(k==='prev'){beep();goHome()}else if(k==='repeat')speak([S.title,...shown().map((o,i)=>`${i+1}. ${o.name}`)]);return}
@@ -567,8 +641,8 @@ function act(c){
  else if(k==='left')reply(n>=L?'مفيش خطوات فاضلة':`إنت في الخطوة ${n+1-of} من ${L-of}`)}
 
 /* ---------- Screens ---------- */
-const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»'],['العلامات','«خلصت» أو «تم» تعلّم على الخطوة وتنقل. «علّم عليها»، «شيل العلامة»، «علّم على التاول»، «القطن جاهز»، «إيه الناقص»، «حالة جديدة»'],['القايمة الفرعية','«عدي» يفوّت باقي قايمة زي أدوات العمل الأساسية'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «انزل»، «اطلع»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات» وبعدها «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي». التعديل من شاشة الإعدادات بس'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
-const ACTS=[['next','الخطوة اللي بعدها'],['prev','الخطوة اللي قبلها'],['repeat','يعيد القراءة'],['list','القائمة الرئيسية'],['paper','الورقة كاملة'],['steps','خطوة بخطوة'],['skip','يعدي القايمة الفرعية'],['where','مكان الحاجة'],['left','فاضل كام'],['first','أول خطوة'],['last','آخر خطوة'],['readall','يقرا كل الخطوات'],['today','مهام النهارده'],['dev','أجهزة الشحن'],['quiet','يسكت'],['sleep','يستنى'],['more','الإعدادات']];
+const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»، «العملية اللي بعدها»، «ارجع للعملية اللي فاتت»'],['العلامات','«خلصت» أو «تم» تعلّم على الخطوة وتنقل. «علّم عليها»، «شيل العلامة»، «علّم على التاول»، «القطن جاهز»، «علّم على كل القايمة»، «علّم من واحد لخمسة»، «إيه الناقص»، «روح للناقص»، «حالة جديدة»'],['القايمة الفرعية','«عدي» يفوّت باقي قايمة زي أدوات العمل الأساسية'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»، «إيه الحاجات الجانبية»، «إيه الخطوات المهمة»، «العملية دي إيه»، «الساعة كام»، «تاريخ النهارده»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اقرا من خمسة لعشرة»، «كمّل القراءة»، «اقرا أسماء العمليات»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «وريني كل العمليات»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «الوضع الليلي»، «اقفل الإنجليزي»، «حدّث الصفحة»'],['النزول والطلوع','«انزل لتحت»، «انزل شوية»، «وريني الباقي»، «اطلع لفوق»، «آخر الصفحة»، «أول الصفحة»، «انزل لوحدك» وبعدها «وقف»، وفي الورقة «روح للخطوة عشرين»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «زوّد دقيقة»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات» وبعدها «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي». التعديل من شاشة الإعدادات بس'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
+const ACTS=[['next','الخطوة اللي بعدها'],['prev','الخطوة اللي قبلها'],['repeat','يعيد القراءة'],['list','القائمة الرئيسية'],['paper','الورقة كاملة'],['steps','خطوة بخطوة'],['skip','يعدي القايمة الفرعية'],['where','مكان الحاجة'],['left','فاضل كام'],['first','أول خطوة'],['last','آخر خطوة'],['readall','يقرا كل الخطوات'],['today','مهام النهارده'],['dev','أجهزة الشحن'],['quiet','يسكت'],['sleep','يستنى'],['done','يعلّم وينقل'],['missing','إيه الناقص'],['newcase','حالة جديدة'],['down','ينزل'],['up','يطلع'],['fit','كل العمليات على الشاشة'],['more','الإعدادات']];
 const btn=(t,f,c='',p={})=>el('button',{type:'button',className:c,onclick:f,...p},t);
 const paint=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.setProperty('--num',on(c))}return e};
 function login(){
@@ -644,9 +718,19 @@ function draw(){
  m.append(el('div',{className:'wrap home'},
   pick?el('h1',{},S.title):T('homeTitle')?el('h1',{},T('homeTitle')):null,
   pick?null:el('div',{className:'mode',role:'group',ariaLabel:'لما أدوس على العملية'},el('span',{},'لما أدوس على العملية تفتح:'),...[['paper','ورقة كاملة'],['steps','خطوة بخطوة']].map(([k,t])=>{const e=btn(t,()=>{setCfg('tap',k);draw()});e.setAttribute('aria-pressed',cfg.tap===k);return e})),
-  el('div',{className:'ops'+(!pick&&list.length>8?' many':'')},...list.map((o,i)=>paint(el('button',{onclick:()=>tap(o.id)},el('span',{className:'n big'},String(i+1)),el('span',{className:'t big'},o.name,prog(o))),o)),pick?null:el('button',{id:'more',className:'cfg',onclick:()=>act({k:'more'})},el('span',{className:'t big'},T('settings')),el('span',{},'تعديل كل حاجة'))),
+  el('div',{className:'ops'+(!pick&&list.length>8?' many':'')},...list.map((o,i)=>paint(el('button',{onclick:()=>tap(o.id)},el('span',{className:'n big'},String(i+1)),el('span',{className:'t big'},o.name,prog(o))),o)),pick?null:el('button',{id:'more',className:'cfg',onclick:()=>act({k:'more'})},el('span',{className:'t big'},T('settings')),el('span',{className:'sm2'},'تعديل كل حاجة'))),
   loaded&&!list.length?el('p',{},'مفيش عمليات لسه. افتح الإعدادات وضيف أول عملية.'):null,
-  pick?el('div',{className:'foot'},btn(T('menu'),()=>act({k:'list'}))):null))}
+  pick?el('div',{className:'foot'},btn(T('menu'),()=>act({k:'list'}))):null));
+ if(!pick)fitHome()}
+/* All the cards on one screen: the largest letters that leave nothing below the edge. On a phone only when asked for. */
+function fitHome(){
+ const g=document.querySelector('.home .ops');if(!g||S.view!=='home')return;const w=g.closest('.home');w.classList.remove('fit');g.removeAttribute('style');
+ if(!cfg.fit||innerWidth<700&&!S.fit)return;
+ w.classList.add('fit');const n=g.children.length,room=innerHeight-(g.getBoundingClientRect().top+scrollY)-14,ok=()=>[...g.children].every(b=>b.scrollHeight<=b.clientHeight+1&&b.scrollWidth<=b.clientWidth+1);
+ for(let f=Math.min(34,innerWidth/30+8);f>=(innerWidth<700?11:14);f--)for(let c=innerWidth<700?2:3;c<=(innerWidth<700?3:6);c++){const rows=Math.ceil(n/c),h=Math.floor((room-(rows-1)*8)/rows);if(h<f*1.5)continue;
+  g.style.cssText=`grid-template-columns:repeat(${c},minmax(0,1fr));grid-auto-rows:${h}px;--f:${f}px`;if(ok())return}
+ w.classList.remove('fit');g.removeAttribute('style')}
+addEventListener('resize',fitHome);document.fonts?.ready.then(fitHome);document.fonts?.addEventListener?.('loadingdone',fitHome);
 const prog=o=>{if(!o.steps||o.check)return null;const n=ticks(o.id).length;return n?el('span',{className:'pr'},`✓ ${n} من ${keyed(o).filter(x=>!x.pre).length}`):null};
 const paintTop=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.borderRadius='6px';e.style.padding='8px 14px'}return e};
 
