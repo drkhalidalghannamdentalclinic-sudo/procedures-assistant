@@ -88,6 +88,9 @@ div.ln .bx{visibility:hidden}@media(max-width:600px){.sheet .ln{grid-template-co
 form .set input[type=number]{width:90px;height:44px;padding:6px 10px;flex:none}
 .fit.home{padding-block:14px 0;max-width:none}.fit .mode{margin-bottom:10px}.fit .ops{gap:8px}.fit .ops button{min-height:0;height:100%;padding:4px 14px;gap:12px;overflow:hidden}.fit .ops .n{font-size:calc(var(--f)*1.45);min-width:1.3em}.fit .ops .t{font-size:var(--f);line-height:1.25;overflow-wrap:normal}.fit .ops .pr{font-size:max(12px,calc(var(--f)*.6));line-height:1.2}.fit .sm2{display:none}@media(max-width:699px){.fit.home{padding:8px 10px 0}.fit .mode{display:none}.fit .ops{gap:5px}.fit .ops button{padding:1px 8px;gap:6px;border-radius:8px}.fit .ops .n{font-size:calc(var(--f)*1.2)}.fit .ops .t{line-height:1.15}}
 .noen .en,.noen .e2{display:none}.ln.flash{outline:4px solid var(--hot);outline-offset:-2px}
+.gln .e3{display:block;font-size:15px;font-weight:400;color:var(--mute)}.gate p.q{font-size:clamp(22px,2.8vw,38px);margin-top:12px;opacity:.92}
+.gln{display:flex;border-bottom:1px solid var(--line);align-items:center;gap:10px;background:color-mix(in srgb,var(--soft) 45%,transparent)}.gln .ln{border:0;flex:1}.gln .tx{font-weight:700}.gln>button:last-child{flex:none}@media(max-width:600px){.gln{gap:4px}.gln>button:last-child{padding:6px 10px;font-size:15px}.kids{padding-inline-start:4px;margin-inline-start:4px}}
+.ln[aria-checked=mixed] .bx{background:var(--soft);color:var(--num)}.kids{border-inline-start:5px solid var(--soft);padding-inline-start:12px;margin-inline-start:14px}
 .nh{display:flex;gap:10px}.nh textarea{font-weight:700;font-size:21px;border:0;padding:0;min-height:36px;margin:0}.del{min-height:36px;padding:2px 12px;margin:0 10px 8px;font-size:15px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .acct{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 form.acct{display:grid}.acct p{margin:0;font-size:16px}
@@ -158,18 +161,32 @@ const byId=id=>own.find(o=>o.id===id), home=()=>own.filter(o=>!o.hide), cur=()=>
 const shown=()=>S.view==='pick'?S.kids.map(byId).filter(Boolean):home();
 // "(جانبي)" or "[side]" on a step: the item goes in its own place, so it is shown and said as an alert.
 const SIDE=/\s*[(\[]\s*(?:جانبي|side)[^)\]]*[)\]]/gi, side=x=>{const side=(x.t+' '+(x.en||'')).search(SIDE)>=0||/(^|\s)جانبي(\s|$)/.test(x.t);return side?{...x,side,t:x.t.replace(SIDE,''),en:x.en?.replace(SIDE,'')}:x};
-function flat(o,seen=new Set([o.id]),sec=''){
- return (o.steps||[]).flatMap(x=>{
-  if(x&&x.ref){const c=byId(x.ref);if(!c||seen.has(x.ref))return [];seen.add(x.ref);return flat(c,seen,c.name)}
-  return [side(typeof x==='string'?{t:x,sec}:{t:x.t,en:x.en,sec:x.sec||sec,pre:x.pre,loc:x.loc,hot:x.hot})].map(y=>({...y,src:o.id,hot:!!y.hot||y.t.includes('**')}))})}
+/* The steps of an operation as nodes. A shared list ({ref}) is one node, a gate: "جاهزة ولا أفتح تفاصيلها؟", with its own steps in kids;
+   {ref, inline: true} puts its steps straight into this list instead. num counts inside each list, as on the paper sheet.
+   key: the name a tick is saved under, its own list and words, so it survives reordering and carries into another operation with that list. */
+const leaves=T=>T.flatMap(n=>n.gate?leaves(n.kids):[n]);
+function tree(o){
+ const seen=new Set([o.id]),cnt={};
+ const walk=(o,sec)=>(o.steps||[]).flatMap(x=>{
+  if(x&&x.ref){const c=byId(x.ref);if(!c||seen.has(x.ref))return[];seen.add(x.ref);const kids=walk(c,x.inline?c.name:'');
+   return!kids.length?[]:x.inline?kids:[{gate:c.id,t:c.name,kids,keys:leaves(kids).map(k=>k.key)}]}
+  const y=side(typeof x==='string'?{t:x,sec}:{t:x.t,en:x.en,sec:x.sec||sec,pre:x.pre,loc:x.loc,hot:x.hot}),k=o.id+'|'+plain(y.t);cnt[k]=(cnt[k]||0)+1;
+  const key=k+(cnt[k]>1?'#'+cnt[k]:'');return[{...y,hot:!!y.hot||y.t.includes('**'),key,keys:y.pre?[]:[key]}]});
+ const number=(T,up)=>{const of=T.filter(n=>!n.pre).length;let i=0;for(const n of T){n.num=n.pre?0:++i;n.of=of;if(up)n.up=up;if(n.gate)number(n.kids,n)}return T};
+ return number(walk(o,''))}
+const flat=o=>leaves(tree(o)), keyed=flat;
+/* What is walked through one by one: closed gates count as one step, opened ones (S.open) give their own steps. */
+const vis=(o,open=S.open||[])=>{const w=T=>T.flatMap(n=>n.gate&&open.includes(n.gate)?w(n.kids):[n]);return w(tree(o))};
+const item=()=>S.view==='run'&&cur()?.steps?vis(cur())[S.step]:null;
+const level=(o,x)=>x?.up?x.up.kids:tree(o);
+const allOn=(n,d)=>n.keys.length>0&&n.keys.every(k=>d.includes(k));
+const same=(a,b)=>a&&b&&(a.gate?a.gate===b.gate:!b.gate&&a.key===b.key);
+const trail=n=>{const u=[];while(n=n.up)u.unshift(n);return u};
 const plain=t=>t.replace(/\*\*/g,''), rich=t=>t.split('**').map((p,i)=>i%2?el('mark',{},p):p);
-const offs=f=>f[0]?.pre?1:0;
-// The name a step's tick is saved under: its own list and words, so it survives reordering and carries into another operation with that list.
-const keyed=o=>{const n={};return flat(o).map(x=>{const k=x.src+'|'+plain(x.t);n[k]=(n[k]||0)+1;return{...x,key:k+(n[k]>1?'#'+n[k]:'')}})};
 const stage=id=>{const g=own.find(g=>g.stages&&g.kids?.includes(id));if(!g)return null;const i=g.kids.indexOf(id);return{g,n:i+1,next:byId(g.kids[i+1])}};
 
 /* ---------- What the owner can change: fixed words, colours, extra phrases. Saved as the document "ui" beside the operations ---------- */
-const TXT={homeTitle:['عنوان فوق الشاشة الرئيسية',''],settings:['خانة الإعدادات','الإعدادات'],menu:['زرار الرجوع للقائمة','القائمة'],stepwise:['زرار خطوة بخطوة','خطوة بخطوة'],paper:['زرار الورقة','الورقة كاملة'],next:['زرار التالي','التالي'],doneNext:['زرار تعليم الخطوة','تمت ✓'],ticked:['العلامة على الخطوة','اتعلّم عليها ✓'],newCase:['زرار مسح علامات العملية','حالة جديدة'],prev:['زرار السابق','السابق'],skip:['زرار تعدية القايمة','عدي القايمة'],again:['زرار إعادة القراءة','عيد القراءة'],step:['كلمة خطوة (خطوة 3 من 9)','خطوة'],stage:['كلمة مرحلة','مرحلة'],after:['سطر الخطوة الجاية','اللي بعدها'],before:['فوق الملحوظة الأولى','قبل ما تبدأ'],lastStep:['عند آخر خطوة','دي آخر خطوة'],done:['لما العملية تخلص','خلصت'],stageDone:['لما المرحلة تخلص','المرحلة خلصت'],which:['سؤال اختيار النوع','أنهي نوع؟'],place:['كلمة المكان','المكان'],side:['تنبيه الجانبي','جانبي Side'],sideNote:['شرح تنبيه الجانبي','ليها مكانها المخصوص، مش مع باقي الأدوات'],imp:['تنبيه الخطوة المهمة','مهم! خد بالك'],impSay:['الكلام اللي بيتقال قبل الخطوة المهمة','خلي بالك، الخطوة دي مهمة جدا'],day:['عنوان عمود الأيام','اليوم'],today:['علامة النهارده في الجدول','النهارده'],charged:['لما كل الأجهزة تتشحن','كله اتشحن'],chargeNote:['الشرح تحت ليستة الشحن','قول اسم الجهاز أو رقمه لما يتشحن، و«شيل» قبل الاسم لو علّمت عليه بالغلط. العلامات بتبدأ من جديد كل يوم سبت.']};
+const TXT={homeTitle:['عنوان فوق الشاشة الرئيسية',''],settings:['خانة الإعدادات','الإعدادات'],menu:['زرار الرجوع للقائمة','القائمة'],stepwise:['زرار خطوة بخطوة','خطوة بخطوة'],paper:['زرار الورقة','الورقة كاملة'],next:['زرار التالي','التالي'],doneNext:['زرار تعليم الخطوة','تمت ✓'],ticked:['العلامة على الخطوة','اتعلّم عليها ✓'],newCase:['زرار مسح علامات العملية','حالة جديدة'],prev:['زرار السابق','السابق'],skip:['زرار تعدية القايمة','عدي القايمة'],ready:['زرار القايمة الجاهزة','جاهزة ✓'],details:['زرار فتح القايمة','افتح التفاصيل'],gateAsk:['السؤال عند القايمة المشتركة','جاهزة ولا أفتح تفاصيلها؟'],again:['زرار إعادة القراءة','عيد القراءة'],step:['كلمة خطوة (خطوة 3 من 9)','خطوة'],stage:['كلمة مرحلة','مرحلة'],after:['سطر الخطوة الجاية','اللي بعدها'],before:['فوق الملحوظة الأولى','قبل ما تبدأ'],lastStep:['عند آخر خطوة','دي آخر خطوة'],done:['لما العملية تخلص','خلصت'],stageDone:['لما المرحلة تخلص','المرحلة خلصت'],which:['سؤال اختيار النوع','أنهي نوع؟'],place:['كلمة المكان','المكان'],side:['تنبيه الجانبي','جانبي Side'],sideNote:['شرح تنبيه الجانبي','ليها مكانها المخصوص، مش مع باقي الأدوات'],imp:['تنبيه الخطوة المهمة','مهم! خد بالك'],impSay:['الكلام اللي بيتقال قبل الخطوة المهمة','خلي بالك، الخطوة دي مهمة جدا'],day:['عنوان عمود الأيام','اليوم'],today:['علامة النهارده في الجدول','النهارده'],charged:['لما كل الأجهزة تتشحن','كله اتشحن'],chargeNote:['الشرح تحت ليستة الشحن','قول اسم الجهاز أو رقمه لما يتشحن، و«شيل» قبل الاسم لو علّمت عليه بالغلط. العلامات بتبدأ من جديد كل يوم سبت.']};
 const COL={field:['اللون الأساسي (الشريط وشاشة الخطوات)','#0d626b'],soft:['لون الكروت والأزرار','#d6efed'],hot:['لون الأرقام والتنبيه الجانبي','#ff9a80'],red:['لون الخطوات المهمة','#c8102e']};
 let ui={};
 const T=k=>ui.texts?.[k]??TXT[k][1];
@@ -186,7 +203,7 @@ function setUi(part,k,v){const p={...(ui[part]||{})};if(v==null)delete p[k];else
 function saveUi(u){ui=u;applyUi();const say=t=>{const m=$('saved');if(m)m.textContent=t};say('');return uiSaving=uiSaving.then(()=>store({...u,ui:true},'ui')).then(()=>say('اتحفظ'),e=>say(why(e,'متحفظش. جرّب تاني.')))}
 
 /* ---------- Arabic text and numbers ---------- */
-const norm=s=>String(s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const norm=s=>String(s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/(^| )(ال|لل|و|ل)?(?:ك[وم]{1,2}بو?[زس]ي?[تدط](?:س)?|composites?)(?= |$)/g,'$1$2كومبوزيت');
 const NUM={};
 `واحد واحده الاول الاولي اولي وان one|اتنين اثنين اثنان التانيه الثانيه تانيه ثانيه two|تلاته ثلاثه تلات التالته الثالثه تالته three|اربعه اربع الرابعه رابعه four|خمسه خمس الخامسه خامسه five|سته ست السادسه السته six|سبعه سبع السابعه seven|تمانيه ثمانيه تمنيه التامنه الثامنه eight|تسعه تسع التاسعه nine|عشره عشر العاشره ten|حداشر احداشر|اتناشر اثناشر|تلتاشر تلاتاشر|اربعتاشر|خمستاشر|ستاشر|سبعتاشر|تمنتاشر تمانتاشر|تسعتاشر|عشرين`.split('|').forEach((g,i)=>g.split(' ').forEach(w=>NUM[w]=i+1));
 Object.assign(NUM,{تلاتين:30,ثلاثين:30,اربعين:40,خمسين:50});
@@ -236,9 +253,10 @@ const IDEAS=[
  ['EDIT','(?:و)?(?:ا|ت|ن)?(?:عدل|غير|صلح)(?:ي)?(?:لي|ها|ه|هالي)?|(?:ال)?تعديل(?:ات)?'],
  ['SAVE',vb('حفظ')+'|سيف|save'],['CANCEL','(?:ا|ت)?لغي|الغاء|كانسل|cancel'],
  ['ADD','(?:ا|ت|ن)?(?:ضيف|زود)(?:لي)?|اضافه'],
+ ['READY','(?:كله |كلها |هي |هم |دي |اه |ايوه )?(?:جاهز(?:ه|ين)?|متحضر(?:ه|ين)?|محضر(?:ه|ين)|اتحضر(?:ت|وا)?|متجهز(?:ه|ين)?|موجودين)(?: كلها| خلاص| كلهم| من الاول)?'],['DETAILS','(?:ال)?تفاصيل(?:ها|ه|هم)?|(?:ال)?بنود(?:ها)?|محتويات(?:ها)?|(?:اللي )?(?:جواها|فيها)'],
  ['MARK','(?:و)?(?:ا|ت|ن)?علم(?:ي)?(?:لي)?(?: علي(?:ها|ه))?|(?:حط(?:ي)? )?(?:ال)?علامه(?: عليها)?|(?:ال)?علامات'],['MISS','(?:ال|لل|اللي )?ناقص(?:ه|نا|ني)?|(?:اللي )?(?:ل?سه )?(?:متعمل(?:ت)?ش|متحضر(?:ت)?ش|متعلم(?:ت)?ش(?: عليها| عليه)?|محضرنا(?:ه|ها)?ش)'],
  ['DONE','(?:انا |احنا )?خلص(?:ت|نا)(?:ها|ه)?|خلصت|تم(?:ت)?|تمام خلصت|عمل(?:ت|نا)ها|جه?زت(?:ها|ه)|حضرت(?:ها|ه)|حطيت(?:ها|ه)'],
- ['SKIP',vb('عدي|فوت|تخطي')+'|سكيب|skip'],
+ ['SKIP',vb('عدي|فوت|تخطي|نط')+'|اعدي|سكيب|skip'],
  ['AGAIN','(?:مره |كمان )(?:تانيه|مره)|(?:من )?تاني'],
  ['REP',vb('عيد|كرر')+'|اعاده|repeat'],
  ['READ',vb('قرا|قول|سمعني|سمعنا')],
@@ -272,7 +290,10 @@ const dayIn=ws=>DAYS.findIndex(d=>ws.some(w=>d.includes(w.replace(/^لل/,'ال'
 
 const score=(ws,nm)=>{const n=norm(nm).split(' ');if(!n[0]||!ws.length)return 0;
  const a=ws.reduce((t,w)=>t+Math.max(...n.map(x=>sim(w,x))),0)/ws.length,b=n.reduce((t,x)=>t+Math.max(...ws.map(w=>sim(w,x))),0)/n.length;return .75*a+.25*b};
-const rankS=(ws,list,min=.74)=>{const r=list.map(o=>({o,s:Math.max(...[o.name,...(o.aliases||[])].filter(Boolean).map(nm=>score(ws,nm)))})).filter(x=>x.s>=min).sort((a,b)=>b.s-a.s);return r.filter(x=>r[0].s-x.s<.05)};
+const cover=(ws,nm)=>{const n=norm(nm).split(' ');return ws.reduce((t,w)=>t+Math.max(...n.map(x=>sim(w,x))),0)/ws.length};
+// Said words that fit several names equally ("تركيبة") are a question, never a guess; a full name or a saved other name is an answer.
+const rankS=(ws,list,min=.74)=>{const r=list.map(o=>{const N=[o.name,...(o.aliases||[])].filter(Boolean);return{o,s:Math.max(...N.map(nm=>score(ws,nm))),c:Math.max(...N.map(nm=>cover(ws,nm)))}}).filter(x=>x.s>=min).sort((a,b)=>b.s-a.s);
+ return r.filter(x=>r[0].s-x.s<.05||r[0].s<.95&&x.c>=.9)};
 const rank=(ws,list,min)=>rankS(ws,list,min).map(x=>x.o);
 const items=o=>o.steps.map(t=>({name:t.t||t,loc:t.loc}));
 /* The words left once "افتحلي عملية ..." and "... ورقة كاملة" are taken off, tried as they are and without a leading ل. */
@@ -283,6 +304,8 @@ const named=(ws,min)=>{const v=[ws];let a=ws;while(a.length>1&&(STOPW.has(a[0])|
  return best.map(x=>x.o)};
 const allItems=()=>{const m=new Map;for(const o of own)for(const x of o.steps||[]){if(x?.ref)continue;const y=side(typeof x==='string'?{t:x}:x),nm=plain(y.t).replace(/[(（].*/,'').trim();if(!m.has(nm)||!m.get(nm).loc&&y.loc)m.set(nm,{name:nm,aliases:y.en?[y.en]:[],loc:y.loc,op:o.name})}return[...m.values()]};
 
+const gates=T=>T.flatMap(n=>n.gate?[n,...gates(n.kids)]:[]);
+let askAt=0;
 function parse(raw){
  let ws=norm(raw).split(' ').filter(Boolean).filter((w,i,a)=>w!==a[i-1]||w==='خطوه'||w==='واحده');if(!ws.length)return null;
  const a=ws[0]==='يا'?1:0,called=ws[a]&&sim(ws[a],'مساعد')>=.75&&ws[a]!=='مساعده';
@@ -291,7 +314,9 @@ function parse(raw){
  if(ws.length>12)return null;
  const t=ws.join(' '),{C,N,U}=ideas(ws),v=S.view,has=(...x)=>x.every(k=>C.has(k)),any=(...x)=>x.some(k=>C.has(k)),only=(...x)=>[...C].every(k=>x.includes(k)),clear=!U.length,n=N[0];
  if(asleep)return clear&&any('CONT','BACK','START')||/^(?:اصحي|صحي|اسمع|اسمعني|رجعت)$/.test(t)?{k:'wake'}:null;
- for(const p of ui.phrases||[]){const q=norm(p.p);if(q&&(q===t||1-lev(q,t)/Math.max(q.length,t.length)>=.85))return p.a.startsWith('op:')?{k:'pick',id:p.a.slice(3)}:{k:p.a}}
+ // The owner's own phrases come first, on every screen. One box may hold several, split by "أو" or commas; "هنعمل"، "افتح" and the like may be added when speaking.
+ const core=x=>x.split(' ').filter(w=>!STOPW.has(w)&&![...ideas([w]).C].some(c=>/^(?:OPEN|DO|WANT|GO)$/.test(c))).join(' ')||x,like=(a,b)=>a===b||1-lev(a,b)/Math.max(a.length,b.length)>=.85;
+ for(const p of ui.phrases||[])for(const raw of String(p.p).split(/\s+(?:أو|او)\s+|[،,\/\n]/)){const q=norm(raw);if(q&&(like(q,t)||like(core(q),core(t))))return p.a.startsWith('op:')?{k:'pick',id:p.a.slice(3),own:true}:{k:p.a}}
  if(has('TIMER')){if(any('STOP','CANCEL','DEL','QUIET'))return{k:'timeroff'};const s=seconds(t);if(s)return{k:'timer',s};if(clear&&any('LEFT','HOWMANY'))return{k:'timerleft'}}
  if(alarm&&(clear&&any('STOP','QUIET','DONE')||/^(?:تمام|ماشي|خلاص|اوك|ok)(?: كده| شكرا)?$/.test(t)))return{k:'timeroff'};
  if(clear){
@@ -325,10 +350,23 @@ function parse(raw){
   if(has('PAGE')&&any('NEXT','PREV','BACK','CONT'))return{k:any('NEXT','CONT')?'down':'up'};
  }
  if(v==='edit')return null;
- const guarded=/run|paper|table|check/.test(v)&&!(v==='run'&&cur()&&S.step>=flat(cur()).length);
+ const guarded=/run|paper|table|check/.test(v)&&!(v==='run'&&cur()&&S.step>=vis(cur()).length);
+ const it=item(),asked=it?.gate&&Date.now()-askAt<15000;
  const verb=any('OPEN','GO','EDIT','START','BACK')||has('OPW')&&any('WANT','DO');
  if(clear&&has('EDIT')&&any('TABLE','DEV'))return{k:'editop',id:own.find(o=>has('TABLE')?o.table:o.check)?.id};
  if(has('ADD')&&timer&&seconds(t))return{k:'timeradd',s:seconds(t)};
+ // A shared list inside the operation: ready, open its details, pass it. "القايمة" on its own or "ارجع للقايمة" is still the main screen.
+ if(v==='run'&&it&&(it.gate||it.up||it.sec)){
+  const g=it.gate||it.up;
+  if(/(?:^| )(?:ال|لل)?(?:قايمه|ليسته)(?: |$)/.test(t)&&!/رييسي|عمليات/.test(t)&&!/^(?:ال|لل)?قايمه$/.test(t)&&!any('BACK','GO','MARK')&&U.length<2&&ws.length<7){
+   if(has('READ'))return{k:'readsec'};if(any('READY','DONE')&&!/^مش | مش /.test(t))return{k:'ready',all:true};if(has('STOP'))return{k:'gateclose'};
+   if(!any('OPEN')||any('SKIP'))return{k:'skip'};if(it.gate)return{k:'gateopen'}}
+  if(clear&&has('DETAILS'))return{k:any('STOP','DEL','CANCEL')?'gateclose':it.gate?'gateopen':'readsec'};
+  if(it.gate){
+   if(/(?:^| )(?:مش|لسه|لا)(?: |$)/.test(t)&&/جاهز|متحضر|محضر|افتح|وري|اعرض/.test(t)||asked&&/^(?:لا|لاء|لا لسه|لسه|لا مش جاهزه)$/.test(t)||clear&&only('OPEN','STEPS','WHAT','DO')&&has('OPEN'))return{k:'gateopen'};
+   if(asked&&/^(?:اه|ايوه|اها|تمام|اكيد|موجوده|نعم)(?: تمام| جاهزه)?$/.test(t))return{k:'ready'}}
+  if(clear&&has('READY')&&g)return{k:'ready',all:!it.gate&&/كل/.test(t)}}
+ if(v==='run'&&it&&clear&&has('READY')&&only('READY','STEP'))return{k:'done'};
  // Ticks on the steps of the open operation
  if((v==='run'||v==='paper')&&cur()){
   if(/^(?:ابدا |افتح |دي )?(?:حاله|مريض|عيان) (?:جديد|جديده|تاني|تانيه)$/.test(t)||has('DEL')&&/العلامات/.test(t)&&!U.length)return{k:'newcase'};
@@ -346,9 +384,10 @@ function parse(raw){
   if(clear&&has('DONE')&&v==='run')return{k:'done'};
   const R=/^(?:و?علم|تم|تمت|حضرت|حضرنا|جهزت|جهزنا|جبت|جبنا|حطيت|حطينا|خلصت|شيل|الغي|علامه|علامه)$/,E=/^(?:اتحضر|اتحضرت|اتحضروا|جاهز|جاهزه|جاهزين|اتعمل|اتعملت|اتجهز|اتجهزت|تمام|موجود|موجوده|تم|خلص|خلصت)$/;
   if((R.test(ws[0])&&(!off||has('MARK')))||ws.length>1&&E.test(ws.at(-1))){
-   const w=ws.filter((x,i)=>!STOPW.has(x)&&!R.test(x)&&!(i===ws.length-1&&E.test(x))&&!/^(?:رقم|الخطوه|خطوه|من|العلامه)$/.test(x)),f=keyed(cur()),q=w.length&&numOf(w);
-   if(q)return f[q-1+offs(f)]?{k:'mark',on:!off,key:f[q-1+offs(f)].key,name:plain(f[q-1+offs(f)].t)}:null;
-   if(w.length){const r=rankS(w,f.filter(x=>!x.pre).map(x=>({name:plain(x.t).replace(/[(:].*/,''),aliases:[plain(x.t)],key:x.key})),.8);if(r.length)return r.length>1&&r[0].s<.99?{k:'amb',list:r.map(x=>x.o)}:{k:'mark',on:!off,key:r[0].o.key,name:r[0].o.name}}}}
+   const w=ws.filter((x,i)=>!STOPW.has(x)&&!R.test(x)&&!(i===ws.length-1&&E.test(x))&&!/^(?:رقم|الخطوه|خطوه|من|العلامه)$/.test(x)),q=w.length&&numOf(w);
+   if(q){const x=level(cur(),it).find(x=>x.num===q);return x?{k:'mark',on:!off,key:x.key,gate:x.gate,name:plain(x.t)}:null}
+   if(w.length){const P=[...flat(cur()).filter(x=>!x.pre).map(x=>({name:plain(x.t).replace(/[(:].*/,''),aliases:[plain(x.t)],key:x.key})),...gates(tree(cur())).map(g=>({name:g.t,aliases:byId(g.gate)?.aliases,gate:g.gate}))],r=rankS(w,P,.8);
+    if(r.length)return r.length>1&&r[0].s<.99?{k:'amb',list:r.map(x=>x.o)}:{k:'mark',on:!off,key:r[0].o.key,gate:r[0].o.gate,name:r[0].o.name}}}}
  // Weekly table
  if(has('TABLE')||has('TASKS')||v==='table'){
   const d=dayIn(ws),rest=U.filter(w=>!DAYS.flat().includes(w.replace(/^لل/,'ال'))&&w!=='يوم');
@@ -399,6 +438,7 @@ function parse(raw){
  if(has('WHERE')&&U.length){const w=ws.filter(x=>!STOPW.has(x)&&![...ideas([x]).C].some(c=>/WHERE|OPEN|WANT|WHAT/.test(c))&&!/^(?:موجود|موجوده|الاقي|اجيب|محطوط|محطوطه|بنحط|نلاقي)$/.test(x)).map(x=>x),f=(w.length?rankS(w,allItems(),.76):[]).filter(x=>x.s>=.93||[x.o.name,...x.o.aliases].some(m=>sim(w[0],norm(m).split(' ')[0])>=.8));
   if(f.length)return{k:'find',list:f.map(x=>x.o)};if(guarded)return null;return{k:'no'}}
  // An operation by name, with an optional "ورقة كاملة", "من الخطوة خمسة" or "عدّل"
+ if(guarded&&/^(?:هنعمل|نعمل|عايز نعمل|عايز اعمل) /.test(t)){const f=rankS(ws.filter(w=>!/^(?:هنعمل|نعمل|عايز|اعمل)$/.test(w)),own,.95);if(f.length===1)return{k:'pick',id:f[0].o.id}}
  if(!guarded||verb){
   let q=has('STEPWISE')?ws.filter(w=>!/^(?:ب|و)?خطوه$|^ورا$/.test(w)):ws,at=0,paper=false;const j=q.findIndex(w=>/^(?:ال|لل|ل)?خطوه$/.test(w));
   if(j>0){const r=q.slice(j+1).filter(w=>w!=='رقم'),x=numOf(r);if(x){at=x;q=q.slice(0,j);while(q.length>1&&/^(?:من|علي|عند|الي|في)$/.test(q.at(-1)))q=q.slice(0,-1)}}
@@ -490,37 +530,41 @@ function hear(alts){
  // While the app is talking the mic hears it too: drop the words it is saying, keep only what is left.
  if(Date.now()<quietAt)alts=alts.map(a=>norm(a).split(' ').filter(w=>!spoken.has(w)).join(' ')).filter(Boolean);
  if(!alts.length)return;
- let c=null,t=alts[0];for(const a of alts){const x=parse(a);if(x&&(!c||c.k==='no'&&x.k!=='no')){c=x;t=a}if(c&&c.k!=='no')break}
+ let c=null,t=alts[0];for(const a of alts){const x=parse(a);if(x&&(!c||c.k==='no'&&x.k!=='no'||c.k==='list'&&/^(?:skip|ready|gate)/.test(x.k))){c=x;t=a}}
  heard(t,!!c&&c.k!=='no');if(c)act({...c,t})}
 
 /* ---------- Actions ---------- */
 const reply=t=>{$('heard').textContent=[].concat(t).join(' ').slice(0,160);speak(t)};
-const save=()=>ls.set('pos',S.op?{op:S.op,step:S.step,at:Date.now()}:null);
+const save=()=>ls.set('pos',S.op?{op:S.op,step:S.step,open:S.open||[],at:Date.now()}:null);
 const lineOf=(x,sec)=>plain((sec?x.sec+'. ':'')+x.t+(x.side?'. جانبي.':'')+(x.loc?`. ${T('place')}: ${x.loc}`:''));
-const readStep=()=>{const o=cur();if(!o)return;const f=flat(o),x=f[S.step];
+const gateLine=g=>`${g.t}، ${g.keys.length} بند`;
+const readStep=()=>{const o=cur();if(!o)return;const f=vis(o),x=f[S.step],p=f[S.step-1];
  if(!x){const st=stage(o.id);speak(st?.next?T('stageDone'):T('done'));return}
- const line=lineOf(x,x.sec&&x.sec!==f[S.step-1]?.sec);
+ if(x.gate){askAt=Date.now();speak(`${x.t}. ${allOn(x,ticks(o.id))?T('ticked').replace(/✓/g,''):T('gateAsk')}`);return}
+ const line=(x.up&&!same(x.up,p?.up)&&x.num===1?x.up.t+'. ':'')+lineOf(x,x.sec&&x.sec!==p?.sec);
  if(x.hot&&cfg.alert){hush();alertTone();speak([T('impSay'),line],950)}else speak(line)};
 // Reading a stretch of steps remembers where it got to, so "كمل القراءة" goes on from there.
-const readAll=(o,a=0,b=1e9)=>speak(flat(o).flatMap((x,i,f)=>i<a||i>b?[]:[x.hot&&cfg.alert?T('impSay'):'',{t:lineOf(x,i===a?x.sec:x.sec&&x.sec!==f[i-1]?.sec),i}]));
+const readList=(f,a=0)=>speak(f.flatMap((x,i)=>i<a?[]:x.gate?[{t:gateLine(x),i}]:[x.hot&&cfg.alert?T('impSay'):'',{t:lineOf(x,x.sec&&x.sec!==f[i-1]?.sec),i}]));
+const readAll=(o,a=0)=>readList(vis(o),a);
 /* Moving a long screen without touching it */
 const root=()=>document.scrollingElement;
 let gliding=0;const stopGlide=()=>{cancelAnimationFrame(gliding);gliding=0};
 function glide(){stopGlide();let y=root().scrollTop,last=performance.now();const go=t=>{y+=(t-last)*.045;last=t;root().scrollTop=y;gliding=y<root().scrollHeight-innerHeight?requestAnimationFrame(go):0};gliding=requestAnimationFrame(go)}
 function scroll(d){stopGlide();const r=root(),max=r.scrollHeight-innerHeight;if(max<8||d>0&&r.scrollTop>=max-4||d<0&&r.scrollTop<=4){beep(300);$('heard').textContent=max<8?'كل حاجة ظاهرة على الشاشة':d>0?'ده آخر الشاشة':'ده أول الشاشة';return}
  beep();const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;r.scrollTo({top:Math.abs(d)>50?d>0?max:0:r.scrollTop+innerHeight*d,behavior:smooth?'smooth':'auto'})}
-function goLine(n){const e=[...document.querySelectorAll('.ln')].find(e=>e.querySelector('.no').textContent===String(n));if(!e){beep(300);return}beep();e.scrollIntoView({block:'center'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),2500)}
+function goLine(n){const e=[...document.querySelectorAll('.ln[data-top]')].find(e=>e.querySelector('.no').textContent===String(n));if(!e){beep(300);return}beep();e.scrollIntoView({block:'center'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),2500)}
 const listOut=(l,none)=>reply(l.length?[l.length+':',...l.slice(0,20).map(x=>plain(x.t))]:none);
 const menu=(kids,title,after=false)=>{S={view:'pick',op:null,step:0,draft:null,kids,title,after};draw();speak(title)};
 let lastOp=null,lastRead=0;
 const tap=id=>open(id,0,cfg.tap==='paper');
-function open(id,step=0,paper=false){const o=byId(id);if(o&&S.op&&S.op!==id&&byId(S.op))lastOp=S.op;if(!o){beep(300);reply('مفيش عملية بالرقم ده');return}
+function open(id,step=0,paper=false,was=[]){const o=byId(id);if(o&&S.op&&S.op!==id&&byId(S.op))lastOp=S.op;if(!o){beep(300);reply('مفيش عملية بالرقم ده');return}
  if(o.kids)return menu(o.kids,o.name);
  // Chosen right after its shared list was finished: start at its own first step, not at that list again.
- if(S.view==='pick'&&S.after&&S.kids.includes(id)){const from=own.find(x=>x.then?.includes(id)),mine=new Set(keyed(o).map(x=>x.key)),d=from?ticks(from.id).filter(k=>mine.has(k)):[];if(d.length)setTicks(id,[...new Set([...ticks(id),...d])]);step=Math.max(0,flat(o).findIndex(x=>!x.sec))}
- if(!o.table&&!o.check&&paper){S={view:'paper',op:o.id,step:0,draft:null};hush();draw();scrollTo(0,0);return}
+ let open=was;
+ if(S.view==='pick'&&S.after&&S.kids.includes(id)){const from=own.find(x=>x.then?.includes(id)),mine=new Set(keyed(o).map(x=>x.key)),d=from?ticks(from.id).filter(k=>mine.has(k)):[];if(d.length)setTicks(id,[...new Set([...ticks(id),...d])]);step=vis(o,[]).findIndex(x=>x.gate===from?.id)+1}
+ if(!o.table&&!o.check&&paper){S={view:'paper',op:o.id,step:0,open:[],draft:null};hush();draw();scrollTo(0,0);return}
  if(o.table||o.check){S={view:o.table?'table':'check',op:o.id,step:0,draft:null};draw();scrollTo(0,0);if(o.table)readDay();return}
- S={view:'run',op:o.id,step,draft:null};save();draw();scrollTo(0,0);readStep()}
+ S={view:'run',op:o.id,step,open,draft:null};save();draw();scrollTo(0,0);readStep()}
 const dayRow=(o,d)=>o.table.rows.find(r=>DAYS[d].includes(norm(r.d))), today=o=>dayRow(o,new Date().getDay());
 const readDay=(d=new Date().getDay())=>{const o=own.find(o=>o.table);if(!o)return;const r=dayRow(o,d),now=d===new Date().getDay();
  speak(r?`${now?T('today')+' ':''}${r.d}. `+r.c.map((c,i)=>c.trim()&&(o.table.cols[i]?.trim()?o.table.cols[i].replace(/\(.*?\)/g,'')+': ':'')+c.trim().replace(/\n/g,' ')).filter(Boolean).join('، '):`${DAYS[d][0]}، مفيش مهام في الجدول`)};
@@ -539,11 +583,19 @@ function setTicks(id,done){
  busy[id]=(busy[id]||0)+1;const doc=state[id];
  line=line.then(()=>db.doc('state/'+id).set(doc)).catch(()=>warn('العلامة متحفظتش. جرّب تاني.')).finally(()=>{busy[id]--})}
 function tick(id,name,on){setTicks(id,name===null?[]:ticks(id).filter(x=>x!==name).concat(on?[name]:[]));S.view==='paper'?showTicks():draw()}
-const leftOf=o=>{const d=ticks(o.id);return keyed(o).map((x,i)=>({...x,i})).filter(x=>!x.pre&&!d.includes(x.key))};
-function showTicks(){const o=cur();if(!o)return;const d=ticks(o.id),r=document.querySelectorAll('.ln[data-key]');let n=0;for(const e of r){const y=d.includes(e.dataset.key);n+=y;e.setAttribute('aria-checked',y)}const c=$('cnt');if(c)c.textContent=n===r.length?'كله تمام ✓':`اتعلّم على ${n} من ${r.length}`}
+/* What is still unticked: an untouched list is one line, a started one gives its own missing steps. */
+const leftOf=(o,T=tree(o),d=ticks(o.id))=>T.flatMap(n=>n.pre||allOn(n,d)?[]:n.gate&&n.keys.some(k=>d.includes(k))?leftOf(o,n.kids,d):[n]);
+const units=o=>{const d=ticks(o.id),T=tree(o).filter(n=>!n.pre);return[T.filter(n=>allOn(n,d)).length,T.length]};
+function jump(o,n){const open=trail(n).map(g=>g.gate);S.open=[...new Set([...(S.open||[]),...open])];move(vis(o).findIndex(x=>same(x,n)))}
+// Leaves an opened list and stands on it, closed; past=1 goes on to what comes after it.
+function shut(g,past){const o=cur();S.open=(S.open||[]).filter(k=>k!==g.gate&&!gates(g.kids).some(x=>x.gate===k));move(vis(o).findIndex(x=>same(x,g))+past)}
+function showTicks(){const o=cur();if(!o)return;const d=ticks(o.id);
+ for(const e of document.querySelectorAll('.ln[data-key]'))e.setAttribute('aria-checked',d.includes(e.dataset.key));
+ const G=gates(tree(o));for(const e of document.querySelectorAll('.ln[data-gate]')){const g=G.find(g=>g.gate===e.dataset.gate),n=g.keys.filter(k=>d.includes(k)).length;e.setAttribute('aria-checked',n===g.keys.length?'true':n?'mixed':'false');e.querySelector('.gc').textContent=n&&n<g.keys.length?`${n} من ${g.keys.length}`:`${g.keys.length} بند`}
+ const [n,L]=units(o),c=$('cnt');if(c)c.textContent=n===L?'كله تمام ✓':`اتعلّم على ${n} من ${L}`}
 // Wiping ticks by hand takes a second tap.
 const wipe=(label,f)=>{let sure=0;const b=btn(label,()=>{if(!sure){b.textContent='متأكد؟ دوس تاني';sure=setTimeout(()=>{sure=0;b.textContent=label},4000);return}clearTimeout(sure);sure=0;b.textContent=label;f()});return b};
-function move(n){const o=cur();if(!o)return;const L=flat(o).length;
+function move(n){const o=cur();if(!o)return;const L=vis(o).length;
  if(n>L){const x=stage(o.id)?.next;if(x)open(x.id);return}
  S.step=Math.max(0,n);save();
  if(n===L&&o.then)return menu(o.then,T('which'),true);
@@ -585,7 +637,10 @@ function act(c){
  case'editfirst':beep(300);$('heard').textContent='قول «احفظ» أو «الغي» الأول';return}
  if(S.view==='edit')return;
  switch(k){
- case'pick':{beep();const x=byId(c.id);if(x&&c.at&&x.steps&&!x.check){const f=flat(x);open(c.id,Math.min(f.length-1,c.at-1+offs(f)))}else open(c.id,0,!!c.paper);return}
+ case'pick':{beep();const x=byId(c.id),g=!c.own&&!c.paper&&o?.steps&&gates(tree(o)).find(g=>g.gate===c.id);
+  // A list that is part of the open operation opens in its place.
+  if(g){if(S.view==='run'){S.open=[...new Set([...S.open,...trail(g).map(x=>x.gate),g.gate])];move(vis(o).findIndex(y=>same(y,g.kids[0])||same(y.up,g)))}else{S.open=[...S.open,...trail(g).map(x=>x.gate),g.gate];draw()}return}
+  if(x&&c.at&&x.steps&&!x.check)open(c.id,Math.max(0,vis(x,[]).findIndex(y=>y.num===c.at)));else open(c.id,0,!!c.paper);return}
  // Editing starts from the settings screen only, so a stray word or touch on an open operation changes nothing.
  case'editop':beep();if(S.view==='more')edit(byId(c.id));else settings('ops');return;
  case'editcur':beep();settings('ops');return;
@@ -605,19 +660,21 @@ function act(c){
  case'tab':beep();settings(c.tab);return;
  case'lastop':beep();if(lastOp&&byId(lastOp))open(lastOp);else reply('مفيش عملية قبلها');return;
  case'nextop':{const L=home(),x=o&&L[L.indexOf(o)+1];if(x){beep();open(x.id)}else beep(300);return}
- case'whatop':reply(o?`${o.name}${o.steps?`، فيها ${flat(o).filter(x=>!x.pre).length} خطوة`:''}`:`إنت في القائمة الرئيسية، فيها ${home().length} عملية`);return;
+ case'whatop':reply(o?`${o.name}${o.steps?`، فيها ${units(o)[1]} خطوة`:''}`:`إنت في القائمة الرئيسية، فيها ${home().length} عملية`);return;
  case'sides':if(o?.steps){beep();listOut(flat(o).filter(x=>x.side),'مفيش حاجات جانبية هنا')}return;
  case'hots':if(o?.steps){beep();listOut(flat(o).filter(x=>x.hot),'مفيش خطوات مهمة متعلّمة هنا')}return;
- case'readrange':if(o?.steps){beep();const z=offs(flat(o));readAll(o,Math.min(c.a,c.b)-1+z,Math.max(c.a,c.b)-1+z)}return;
+ case'readrange':if(o?.steps){beep();const a=Math.min(c.a,c.b),b=Math.max(c.a,c.b);readList(level(o,item()).filter(x=>x.num>=a&&x.num<=b))}return;
  case'readmore':if(o?.steps){beep();readAll(o,lastRead)}return;
- case'readsec':if(o?.steps){beep();const f=flat(o);let a=S.view==='run'?S.step:0,b=a;while(a>0&&f[a-1].sec===f[a]?.sec)a--;while(f[b+1]&&f[b+1].sec===f[b].sec)b++;readAll(o,a,b)}return;
+ case'readsec':if(o?.steps){beep();const x=item(),f=level(o,x);readList(x?.gate?x.kids:x?.sec?f.filter(y=>y.sec===x.sec):f)}return;
+ case'gateopen':{const x=item();if(!x?.gate)return;beep();S.open=[...S.open,x.gate];move(S.step);return}
+ case'gateclose':{const x=item();if(!x?.up){beep();goHome();return}beep();shut(x.up,0);return}
+ case'ready':{const x=item(),g=c.all||!x?.gate?x?.up||x:x;if(!g)return;if(!c.all&&!x.gate){act({k:'done'});return}beep(1040);setTicks(o.id,[...new Set([...ticks(o.id),...g.keys])]);if(same(g,x))move(S.step+1);else shut(g,1);return}
  case'goline':goLine(c.n);return;
- case'gomiss':if(o?.steps){const l=leftOf(o),x=S.view==='run'&&l.find(x=>x.i>S.step)||l[0];if(!x){reply('كله تمام، مفيش حاجة ناقصة');return}beep();if(S.view==='paper')goLine(x.i+1-offs(flat(o)));else move(x.i)}return;
- case'markall':case'markrange':if(o?.steps){const f=keyed(o),z=offs(f),s=S.view==='run'?f[S.step]?.sec:null,pick=f.filter((x,i)=>!x.pre&&(k==='markrange'?i>=Math.min(c.a,c.b)-1+z&&i<=Math.max(c.a,c.b)-1+z:!c.sec||s==null||x.sec===s)).map(x=>x.key),d=ticks(o.id).filter(x=>!pick.includes(x));beep(c.on?1040:520);setTicks(o.id,c.on?[...d,...pick]:d);S.view==='paper'?showTicks():draw();$('heard').textContent=(c.on?'✓ اتعلّم على ':'اتشالت علامة ')+pick.length+' خطوة'}return;
- case'readall':if(o?.steps&&!o.check){beep();readAll(o)}else if(o?.table)readDay();return;
+ case'gomiss':if(o?.steps){const l=leftOf(o),f=vis(o),x=S.view==='run'&&l.find(x=>f.findIndex(y=>same(x,y))>S.step)||l[0];if(!x){reply('كله تمام، مفيش حاجة ناقصة');return}beep();if(S.view==='paper')goLine((trail(x)[0]||x).num);else jump(o,x)}return;
+ case'markall':case'markrange':if(o?.steps){const x=item(),f=level(o,x),pick=(k==='markrange'?f.filter(y=>y.num>=Math.min(c.a,c.b)&&y.num<=Math.max(c.a,c.b)):!c.sec?tree(o):x?.gate?[x]:x?.sec?f.filter(y=>y.sec===x.sec):f).flatMap(y=>y.keys),d=ticks(o.id).filter(x=>!pick.includes(x));beep(c.on?1040:520);setTicks(o.id,c.on?[...d,...pick]:d);S.view==='paper'?showTicks():draw();$('heard').textContent=(c.on?'✓ اتعلّم على ':'اتشالت علامة ')+pick.length+' بند'}return;
  case'newcase':if(o?.steps){beep();tick(o.id,null);if(S.view==='run')move(0)}return;
  case'missing':if(o?.steps){beep();const l=leftOf(o);reply(l.length?['ناقص '+l.length+':',...l.slice(0,15).map(x=>plain(x.t)),l.length>15?'والباقي على الشاشة':'']:'كله تمام، مفيش حاجة ناقصة');if(S.view==='run'&&l.length>15){S.view='paper';draw()}}return;
- case'mark':{const f=o?.steps&&keyed(o),x=f&&(c.key?f.find(x=>x.key===c.key):S.view==='run'&&f[S.step]);if(!x||x.pre)return;beep(c.on?1040:520);tick(o.id,x.key,c.on);$('heard').textContent=(c.on?'✓ اتعلّم على: ':'اتشالت علامة: ')+plain(x.t);return}
+ case'mark':{if(!o?.steps)return;const x=c.gate?gates(tree(o)).find(g=>g.gate===c.gate):c.key?flat(o).find(x=>x.key===c.key):item();if(!x||x.pre)return;beep(c.on?1040:520);const d=ticks(o.id).filter(k=>!x.keys.includes(k));setTicks(o.id,c.on?[...d,...x.keys]:d);S.view==='paper'?showTicks():draw();$('heard').textContent=(c.on?'✓ اتعلّم على: ':'اتشالت علامة: ')+plain(x.t);return}
  case'stage':{const st=o&&stage(o.id),x=st&&byId(st.g.kids[st.n-1+c.d]);if(x){beep();open(x.id)}else beep(300);return}}
  // On a long screen "اللي بعدها" shows the next part of it.
  if(k==='next'&&S.view!=='run'&&root().scrollHeight-innerHeight-root().scrollTop>8){scroll(.75);return}
@@ -626,22 +683,23 @@ function act(c){
  if(S.view==='paper'){if(k==='steps'||k==='first'){beep();open(S.op)}else if(k==='prev'){beep();goHome()}else if(k==='goto'){beep();open(S.op,c.n-1)}else if(k==='repeat'){beep();readAll(o)}return}
  if(S.view==='table'||S.view==='check'){if(k==='prev'){beep();goHome()}else if(k==='repeat')S.view==='table'?readDay():act({k:'chargeleft'});return}
  if(S.view==='pick'){if(k==='prev'){beep();goHome()}else if(k==='repeat')speak([S.title,...shown().map((o,i)=>`${i+1}. ${o.name}`)]);return}
- if(!run){const p=ls.get('pos'),x=p&&byId(p.op);if((k==='resume'||k==='next')&&x){beep();open(x.id,Math.min(p.step,flat(x).length))}else if(k==='prev'){beep();goHome()}return}
- const f=flat(o),L=f.length,of=offs(f),n=S.step;
+ if(!run){const p=ls.get('pos'),x=p&&byId(p.op);if((k==='resume'||k==='next')&&x){beep();open(x.id,Math.min(p.step,vis(x,p.open||[]).length),false,p.open||[])}else if(k==='prev'){beep();goHome()}return}
+ const f=vis(o),L=f.length,n=S.step,x=f[n];
  if(k==='steps')return;
  if(k==='paper'){beep();open(o.id,0,true);return}
- if(k==='where'){beep();reply(f[n]?.loc?`${T('place')}: ${f[n].loc}`:'المكان مش مكتوب، زوّده من الإعدادات');return}
- if(k==='peek'){beep();const x=f[n+c.d];reply(x?lineOf(x):c.d>0?T('lastStep'):'دي أول خطوة');return}
- if(k==='skip'){let i=n;while(i<L&&f[i].sec===f[n].sec)i++;if(!f[n]?.sec||i===n){beep(300);reply('دي مش قايمة جوه العملية، قول «التالي»')}else{beep();move(i)}return}
- if(k==='goto'){if(c.n>=1&&c.n<=L-of){beep();move(c.n-1+of)}else{beep(300);reply(`آخر خطوة رقمها ${L-of}`)}return}
+ if(k==='where'){beep();reply(x?.gate?'دي قايمة. قول «افتح التفاصيل» وهتلاقي مكان كل حاجة':x?.loc?`${T('place')}: ${x.loc}`:'المكان مش مكتوب، زوّده من الإعدادات');return}
+ if(k==='peek'){beep();const y=f[n+c.d];reply(y?y.gate?gateLine(y):lineOf(y):c.d>0?T('lastStep'):'دي أول خطوة');return}
+ // Past the list being shown, never out of the operation.
+ if(k==='skip'){if(!x)return;beep();if(x.gate)move(n+1);else if(x.up)shut(x.up,1);else if(x.sec){let i=n;while(i<L&&f[i].sec===x.sec)i++;move(i)}else move(n+1);return}
+ if(k==='goto'){const y=level(o,x).find(y=>y.num===c.n)||tree(o).find(y=>y.num===c.n);if(y){beep();const g=y.gate&&S.open.includes(y.gate);move(f.findIndex(z=>same(z,y)||g&&same(z.up,y)))}else{beep(300);reply(`آخر خطوة رقمها ${x?.of||units(o)[1]}`)}return}
  beep();
- if(k==='done'){const x=keyed(o)[n];if(x&&!x.pre)setTicks(o.id,[...new Set([...ticks(o.id),x.key])]);move(n+1);return}
+ if(k==='done'){if(x&&!x.pre)setTicks(o.id,[...new Set([...ticks(o.id),...x.keys])]);move(n+1);return}
  if(k==='next')move(n+1);else if(k==='prev')move(n-1);else if(k==='rel')move(Math.min(L,n+c.d));else if(k==='first')move(0);else if(k==='last')move(L-1);
  else if(k==='repeat'||k==='resume')readStep();
- else if(k==='left')reply(n>=L?'مفيش خطوات فاضلة':`إنت في الخطوة ${n+1-of} من ${L-of}`)}
+ else if(k==='left')reply(n>=L?'مفيش خطوات فاضلة':x?.pre?T('before'):`${x.up?x.up.t+'، ':''}الخطوة ${x.num} من ${x.of}`)}
 
 /* ---------- Screens ---------- */
-const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»، «العملية اللي بعدها»، «ارجع للعملية اللي فاتت»'],['العلامات','«خلصت» أو «تم» تعلّم على الخطوة وتنقل. «علّم عليها»، «شيل العلامة»، «علّم على التاول»، «القطن جاهز»، «علّم على كل القايمة»، «علّم من واحد لخمسة»، «إيه الناقص»، «روح للناقص»، «حالة جديدة»'],['القايمة الفرعية','«عدي» يفوّت باقي قايمة زي أدوات العمل الأساسية'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»، «إيه الحاجات الجانبية»، «إيه الخطوات المهمة»، «العملية دي إيه»، «الساعة كام»، «تاريخ النهارده»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اقرا من خمسة لعشرة»، «كمّل القراءة»، «اقرا أسماء العمليات»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «وريني كل العمليات»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «الوضع الليلي»، «اقفل الإنجليزي»، «حدّث الصفحة»'],['النزول والطلوع','«انزل لتحت»، «انزل شوية»، «وريني الباقي»، «اطلع لفوق»، «آخر الصفحة»، «أول الصفحة»، «انزل لوحدك» وبعدها «وقف»، وفي الورقة «روح للخطوة عشرين»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «زوّد دقيقة»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات» وبعدها «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي». التعديل من شاشة الإعدادات بس'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
+const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»، «العملية اللي بعدها»، «ارجع للعملية اللي فاتت»'],['العلامات','«خلصت» أو «تم» تعلّم على الخطوة وتنقل. «علّم عليها»، «شيل العلامة»، «علّم على التاول»، «القطن جاهز»، «علّم على كل القايمة»، «علّم من واحد لخمسة»، «إيه الناقص»، «روح للناقص»، «حالة جديدة»'],['القايمة الفرعية','القوايم المشتركة زي أدوات العمل الأساسية بتظهر كعنوان واحد. «جاهزة» تعلّم عليها كلها وتكمّل، «افتح التفاصيل» يعرض بنودها، «عدي القايمة دي» يكمّل من غير ما يعلّم'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»، «إيه الحاجات الجانبية»، «إيه الخطوات المهمة»، «العملية دي إيه»، «الساعة كام»، «تاريخ النهارده»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اقرا من خمسة لعشرة»، «كمّل القراءة»، «اقرا أسماء العمليات»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «وريني كل العمليات»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «الوضع الليلي»، «اقفل الإنجليزي»، «حدّث الصفحة»'],['النزول والطلوع','«انزل لتحت»، «انزل شوية»، «وريني الباقي»، «اطلع لفوق»، «آخر الصفحة»، «أول الصفحة»، «انزل لوحدك» وبعدها «وقف»، وفي الورقة «روح للخطوة عشرين»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «زوّد دقيقة»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات» وبعدها «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي». التعديل من شاشة الإعدادات بس'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
 const ACTS=[['next','الخطوة اللي بعدها'],['prev','الخطوة اللي قبلها'],['repeat','يعيد القراءة'],['list','القائمة الرئيسية'],['paper','الورقة كاملة'],['steps','خطوة بخطوة'],['skip','يعدي القايمة الفرعية'],['where','مكان الحاجة'],['left','فاضل كام'],['first','أول خطوة'],['last','آخر خطوة'],['readall','يقرا كل الخطوات'],['today','مهام النهارده'],['dev','أجهزة الشحن'],['quiet','يسكت'],['sleep','يستنى'],['done','يعلّم وينقل'],['missing','إيه الناقص'],['newcase','حالة جديدة'],['down','ينزل'],['up','يطلع'],['fit','كل العمليات على الشاشة'],['more','الإعدادات']];
 const btn=(t,f,c='',p={})=>el('button',{type:'button',className:c,onclick:f,...p},t);
 const paint=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.setProperty('--num',on(c))}return e};
@@ -667,43 +725,53 @@ function drawMore(m){
    el('h2',{},'العناوين والكلام الثابت'),el('p',{className:'note'},'غيّر أي كلمة وهتظهر مكانها في البرنامج. لو مسحتها يرجع الكلام الأصلي.'),el('div',{className:'txts'},...Object.entries(TXT).map(txt)))}
  else{
   const ph=ui.phrases||[],opts=[...ACTS,...own.filter(o=>o.name).map(o=>['op:'+o.id,'يفتح: '+o.name])],put=L=>saveUi({...ui,phrases:L}).then(()=>0);
-  const line=(x,i)=>{const p=el('input',{id:'p-'+i,value:x.p,placeholder:'الكلام اللي بتقوله',disabled:!ok}),a=el('select',{id:'pa-'+i,ariaLabel:'يعمل إيه',disabled:!ok},...opts.map(([v,t])=>el('option',{value:v},t)));a.value=x.a;const ch=()=>put((ui.phrases||[]).map((y,j)=>j===i?{p:p.value.trim(),a:a.value}:y));p.onchange=a.onchange=ch;return el('div',{className:'row ph'},p,a,ok?btn('مسح',()=>{put((ui.phrases||[]).filter((_,j)=>j!==i));draw()}):null)};
+  const line=(x,i)=>{const p=el('input',{id:'p-'+i,value:x.p,placeholder:'الكلام اللي بتقوله',disabled:!ok}),a=el('select',{id:'pa-'+i,ariaLabel:'يعمل إيه',disabled:!ok},...opts.map(([v,t])=>el('option',{value:v},t)));a.value=x.a;const ch=()=>{clearTimeout(p.t);return put((ui.phrases||[]).map((y,j)=>j===i?{p:p.value.trim(),a:a.value}:y))};p.onchange=a.onchange=ch;p.oninput=()=>{clearTimeout(p.t);p.t=setTimeout(ch,700)};return el('div',{className:'row ph'},p,a,ok?btn('مسح',()=>{put((ui.phrases||[]).filter((_,j)=>j!==i));draw()}):null)};
   body=el('div',{className:'more2'},el('section',{},el('h2',{},'الصوت على الجهاز ده'),check('read','يقرا الخطوات بصوت'),check('alert','صوت تنبيه قبل الخطوات المهمة (الحمرا)'),check('wake','ميسمعش الأمر غير لو قلت قبله «يا مساعد»'),btn('جرّب صوت التنبيه',()=>{alertTone();speak(T('impSay'),950)}),
-    el('h2',{},'أوامر بكلامك انت'),el('p',{className:'note'},'لو فيه كلمة بتقولها والبرنامج مش بيفهمها، اكتبها هنا واختار تعمل إيه.'),login(),...ph.map(line),ok?btn('إضافة أمر',()=>{put([...(ui.phrases||[]),{p:'',a:'next'}]);draw();$('p-'+((ui.phrases||[]).length-1))?.focus()},'main',{id:'addph'}):null),
+    el('h2',{},'أوامر بكلامك انت'),el('p',{className:'note'},'لو فيه كلمة بتقولها والبرنامج مش بيفهمها، اكتبها هنا واختار تعمل إيه. تقدر تكتب كذا كلمة في نفس الخانة وبينهم «أو».'),login(),...ph.map(line),ok?btn('إضافة أمر',()=>{put([...(ui.phrases||[]),{p:'',a:'next'}]);draw();$('p-'+((ui.phrases||[]).length-1))?.focus()},'main',{id:'addph'}):null),
    el('section',{},el('h2',{},'تقدر تقول إيه'),el('p',{className:'note'},'دي أمثلة. مش لازم نفس الكلام بالحرف.'),el('dl',{},...HELP.map(([a,b])=>el('div',{},el('dt',{},a),el('dd',{},b))))))}
  m.append(el('div',{className:'wrap more'},el('div',{className:'top'},el('h1',{},T('settings')),saved,btn('رجوع للعمليات',()=>act({k:'list'}))),
   el('div',{className:'mode',role:'group',ariaLabel:'أقسام الإعدادات'},...[['ops','العمليات'],['look','الألوان والعناوين'],['voice','الصوت والأوامر']].map(([k,t])=>{const e=btn(t,go(k));e.setAttribute('aria-pressed',tab===k);return e})),body))}
 function draw(){
- pend?.();const m=$('main');m.replaceChildren();if(want&&!asleep)$('heard').textContent.startsWith('✓')||($('heard').textContent=hint());
+ pend?.();S.open??=[];const m=$('main');m.replaceChildren();if(want&&!asleep)$('heard').textContent.startsWith('✓')||($('heard').textContent=hint());
  if(/run|table|check|paper/.test(S.view)&&!cur()){if(!loaded)return;S.view='home'}
  if(S.view==='edit')return drawEdit(m);
  if(S.view==='run'){
-  const o=cur(),f=keyed(o),d=ticks(o.id),L=f.length,n=S.step,x=f[n],end=!x,of=offs(f),st=stage(o.id),c=hex(o.color);
-  const left=end?leftOf(o):[];let i0=n,i1=n;if(x?.sec){while(f[i0-1]?.sec===x.sec)i0--;while(f[i1+1]?.sec===x.sec)i1++}
-  const words=end?[st?.next?T('stageDone'):T('done')]:rich(x.t),size=end||x.t.length<=90?'':x.t.length>170?' long xl':' long';
-  const sec=el('section',{className:'run'+(x?.hot?' hotrun':'')},el('div',{className:'wrap'},
-   el('div',{className:'meta'},el('span',{className:'big'},st?`${st.g.name}، ${T('stage')} ${st.n}: ${o.name}`:o.name),el('span',{},end?`عدد الخطوات: ${L-of}`:x.pre?T('before'):`${T('step')} ${n+1-of} من ${L-of}`)),
-   el('div',{className:'bar'+(L>25?' many':'')},...f.map((y,i)=>el('i',{className:(i===n?'c':d.includes(y.key)?'d':i<n?'p':'')+(y.hot?' r':'')}))),
-   x?.sec?el('div',{className:'sec big'},`${x.sec}: ${n-i0+1} من ${i1-i0+1}`):null,
-   el('div',{className:'step'},end?null:el('span',{className:'num big'},x.pre?'!':String(n+1-of)),el('div',{className:'body'},x&&d.includes(x.key)?el('div',{},el('b',{className:'okd big'},T('ticked'))):null,
+  const o=cur(),f=vis(o),d=ticks(o.id),L=f.length,n=S.step,x=f[n],end=!x,g=x?.gate,tk=x&&allOn(x,d),st=stage(o.id),c=hex(o.color);
+  const left=end?leftOf(o):[],secs=x?.sec?level(o,x).filter(y=>y.sec===x.sec):[];
+  const words=end?[st?.next?T('stageDone'):T('done')]:rich(x.t),size=end||g||x.t.length<=90?'':x.t.length>170?' long xl':' long';
+  const sec=el('section',{className:'run'+(g?' gate':'')+(x?.hot?' hotrun':'')},el('div',{className:'wrap'},
+   el('div',{className:'meta'},el('span',{className:'big'},st?`${st.g.name}، ${T('stage')} ${st.n}: ${o.name}`:o.name),el('span',{},end?`عدد الخطوات: ${units(o)[1]}`:x.pre?T('before'):`${T('step')} ${x.up?trail(x)[0].num:x.num} من ${units(o)[1]}`)),
+   el('div',{className:'bar'+(L>25?' many':'')},...f.map((y,i)=>el('i',{className:(i===n?'c':allOn(y,d)?'d':i<n?'p':'')+(y.hot?' r':'')}))),
+   x?.up?el('div',{className:'sec big'},`${trail(x).map(u=>u.t).join(' ← ')}: ${x.num} من ${x.of}`):null,
+   x?.sec?el('div',{className:'sec big'},`${x.sec}: ${secs.findIndex(y=>same(y,x))+1} من ${secs.length}`):null,
+   el('div',{className:'step'},end?null:el('span',{className:'num big'},x.pre?'!':String(x.num)),el('div',{className:'body'},tk?el('div',{},el('b',{className:'okd big'},T('ticked'))):null,
     x?.side?el('div',{className:'side'},el('b',{className:'big'},T('side')),el('span',{},T('sideNote'))):null,
     x?.hot?el('div',{className:'imp'},el('b',{className:'big'},T('imp')),el('p',{className:'big'+size+(x.t.includes('**')?'':' all')},...words)):el('p',{className:'big'+size},...words),
+    g?el('p',{className:'q'},tk?`${x.keys.length} بند`:`${x.keys.length} بند. ${T('gateAsk')}`):null,
     x?.en?el('span',{className:'en',dir:'auto'},x.en):null,x?.loc?el('span',{className:'loc'},el('b',{},T('place')+': '),x.loc):null,
     end&&d.length?left.length?el('p',{className:'sm'},`ناقص ${left.length} متعلّمش عليهم:`):el('p',{className:'sm'},'اتعلّم على كل الخطوات ✓'):null,
-    end&&d.length&&left.length?el('div',{className:'miss'},...left.slice(0,24).map(y=>btn(plain(y.t).slice(0,48),()=>move(y.i))),left.length>24?btn(`و${left.length-24} كمان`,()=>open(o.id,0,true)):null):null)),
-   el('p',{className:'nxt'},end?(st?.next?`قول «التالي» تدخل على ${T('stage')} ${st.n+1}: ${st.next.name}، أو «القائمة»`:'قول «القائمة» عشان تختار عملية تانية'):f[n+1]?T('after')+': '+plain(f[n+1].t)+(f[n+1].side?' (جانبي)':'')+(f[n+1].hot?' (مهمة)':''):T('lastStep')),
-   el('div',{className:'acts'},x&&!x.pre?btn(T('doneNext'),()=>act({k:'done'}),'main'):null,end&&!st?.next?null:btn(T('next'),()=>move(S.step+1),x&&!x.pre?'':'main'),x&&d.includes(x.key)?btn('شيل العلامة',()=>tick(o.id,x.key,false)):null,n?btn(T('prev'),()=>move(S.step-1)):null,end&&d.length?wipe(T('newCase'),()=>act({k:'newcase'})):null,x?.sec&&i1+1<L?btn(T('skip'),()=>act({k:'skip'})):null,end?null:btn(T('again'),readStep),btn(T('paper'),()=>open(o.id,0,true)),btn(T('menu'),()=>act({k:'list'})))));
+    end&&d.length&&left.length?el('div',{className:'miss'},...left.slice(0,24).map(y=>btn(plain(y.t).slice(0,48),()=>jump(o,y))),left.length>24?btn(`و${left.length-24} كمان`,()=>open(o.id,0,true)):null):null)),
+   el('p',{className:'nxt'},end?(st?.next?`قول «التالي» تدخل على ${T('stage')} ${st.n+1}: ${st.next.name}، أو «القائمة»`:'قول «القائمة» عشان تختار عملية تانية'):f[n+1]?T('after')+': '+plain(f[n+1].t)+(f[n+1].gate?` (${f[n+1].keys.length} بند)`:'')+(f[n+1].side?' (جانبي)':'')+(f[n+1].hot?' (مهمة)':''):T('lastStep')),
+   el('div',{className:'acts'},g?btn(T('ready'),()=>act({k:'ready'}),'main'):x&&!x.pre?btn(T('doneNext'),()=>act({k:'done'}),'main'):null,g?btn(T('details'),()=>act({k:'gateopen'})):null,
+    end&&!st?.next?null:btn(T('next'),()=>move(S.step+1),x&&!x.pre?'':'main'),tk?btn('شيل العلامة',()=>act({k:'mark',on:false})):null,n?btn(T('prev'),()=>move(S.step-1)):null,end&&d.length?wipe(T('newCase'),()=>act({k:'newcase'})):null,
+    x?.up?btn(T('skip'),()=>act({k:'skip'})):x?.sec&&!same(secs.at(-1),x)?btn(T('skip'),()=>act({k:'skip'})):null,x?.up?btn(T('ready').replace('✓','').trim()+' كلها',()=>act({k:'ready',all:true})):null,end?null:btn(T('again'),readStep),btn(T('paper'),()=>open(o.id,0,true)),btn(T('menu'),()=>act({k:'list'})))));
   if(c){sec.style.setProperty('--field',c);sec.style.setProperty('--onfield',on(c))}
   m.append(sec);return}
  if(S.view==='table')return drawTable(m,cur());
  if(S.view==='paper'){
-  const o=cur(),f=keyed(o),of=offs(f),st=stage(o.id),more=st?.next?[st.next]:(o.then||[]).map(byId).filter(Boolean);let sec='';
+  const o=cur(),st=stage(o.id),more=st?.next?[st.next]:(o.then||[]).map(byId).filter(Boolean);
+  const rows=(nodes,top,name)=>{let sec='';return nodes.flatMap(x=>{
+   if(x.gate){const e=el('button',{type:'button',className:'ln'},el('span',{className:'bx'},'✓'),el('b',{className:'no'},String(x.num)),el('div',{},el('span',{className:'tx'},x.t),el('span',{className:'e3 gc'})));e.dataset.gate=x.gate;if(top)e.dataset.top=1;e.setAttribute('role','checkbox');
+    e.onclick=()=>{const all=allOn(x,ticks(o.id)),d=ticks(o.id).filter(k=>!x.keys.includes(k));setTicks(o.id,all?d:[...d,...x.keys]);showTicks()};
+    const is=S.open.includes(x.gate),t=btn(is?'اقفل التفاصيل':T('details'),()=>{S.open=is?S.open.filter(k=>k!==x.gate):[...S.open,x.gate];draw()});t.setAttribute('aria-expanded',is);sec='';
+    return[el('div',{className:'gln'},e,t),is?el('div',{className:'kids'},...rows(x.kids,false,x.t)):null]}
+   const h=x.sec!==sec&&(x.sec||sec)?[el('h2',{},x.sec||name)]:[];sec=x.sec;
+     const e=el(x.pre?'div':'button',{className:'ln'+(x.hot?' hotln'+(x.t.includes('**')?'':' all'):'')},el('span',{className:'bx'},'✓'),el('b',{className:'no'},x.pre?'!':String(x.num)),el('div',{},el('span',{className:'tx'},...rich(x.t)),x.hot?el('b',{className:'sd rd'},'مهم'):null,x.side?el('b',{className:'sd'},T('side')):null,x.en?el('span',{className:'e2',dir:'auto'},x.en):null),x.loc?el('span',{className:'lc'},el('small',{},T('place')),x.loc):null);
+     if(!x.pre){e.type='button';e.dataset.key=x.key;e.setAttribute('role','checkbox');e.onclick=()=>tick(o.id,x.key,e.getAttribute('aria-checked')!=='true')}
+     if(top)e.dataset.top=1;return[...h,e]})};
   m.append(el('div',{className:'wrap home'},el('div',{className:'acts bar2'},btn(T('stepwise'),()=>open(o.id),'main'),btn(T('menu'),()=>act({k:'list'})),wipe(T('newCase'),()=>tick(o.id,null)),el('span',{id:'cnt',className:'cnt',role:'status'})),
    el('article',{className:'sheet'},paintTop(el('h1',{},st?`${st.g.name}، ${T('stage')} ${st.n}: ${o.name}`:o.name),o),
-    ...f.flatMap((x,i)=>{const h=x.sec!==sec?[el('h2',{},x.sec||o.name)]:[];sec=x.sec;
-     const e=el(x.pre?'div':'button',{className:'ln'+(x.hot?' hotln'+(x.t.includes('**')?'':' all'):'')},el('span',{className:'bx'},'✓'),el('b',{className:'no'},x.pre?'!':String(i+1-of)),el('div',{},el('span',{className:'tx'},...rich(x.t)),x.hot?el('b',{className:'sd rd'},'مهم'):null,x.side?el('b',{className:'sd'},T('side')):null,x.en?el('span',{className:'e2',dir:'auto'},x.en):null),x.loc?el('span',{className:'lc'},el('small',{},T('place')),x.loc):null);
-     if(!x.pre){e.type='button';e.dataset.key=x.key;e.setAttribute('role','checkbox');e.onclick=()=>tick(o.id,x.key,e.getAttribute('aria-checked')!=='true')}
-     return[...h,e]})),
+    ...rows(tree(o),true,o.name)),
    more.length?el('div',{className:'acts foot'},...more.map(c=>btn((st?.next?`${T('stage')} ${st.n+1}: `:'كمل على ')+c.name,()=>open(c.id,0,true)))):null));
   showTicks();return}
  if(S.view==='check'){
@@ -731,7 +799,7 @@ function fitHome(){
   g.style.cssText=`grid-template-columns:repeat(${c},minmax(0,1fr));grid-auto-rows:${h}px;--f:${f}px`;if(ok())return}
  w.classList.remove('fit');g.removeAttribute('style')}
 addEventListener('resize',fitHome);document.fonts?.ready.then(fitHome);document.fonts?.addEventListener?.('loadingdone',fitHome);
-const prog=o=>{if(!o.steps||o.check)return null;const n=ticks(o.id).length;return n?el('span',{className:'pr'},`✓ ${n} من ${keyed(o).filter(x=>!x.pre).length}`):null};
+const prog=o=>{if(!o.steps||o.check)return null;if(!ticks(o.id).length)return null;const [n,L]=units(o);return el('span',{className:'pr'},`✓ ${n} من ${L}`)};
 const paintTop=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.borderRadius='6px';e.style.padding='8px 14px'}return e};
 
 /* ---------- Weekly table: opened from the lists it is only for reading. From الإعدادات (S.edit) every cell, day and title is typed in and saves by itself ---------- */
@@ -769,8 +837,8 @@ addEventListener('resize',()=>cells().forEach(fit));document.fonts?.ready.then((
 /* ---------- Editor and storage ---------- */
 const nameOf=id=>byId(id)?.name||'';
 /* One editable row per step. "(جانبي)" is a tick box here and goes back into the text on save. */
-const toRow=x=>{if(x?.ref)return{ref:x.ref};const y=side(typeof x==='string'?{t:x}:x);return{t:y.t,en:y.en||'',loc:x.loc||'',side:!!y.side,sec:x.sec||'',pre:!!x.pre,hot:!!x.hot||y.t.includes('**')}};
-const fromRow=w=>{if(w.ref)return{ref:w.ref};let t=w.t.trim().replace(/\s*\n\s*/g,' ');if(!t)return null;if(w.side&&!side({t}).side)t+=' (جانبي)';const en=w.en.trim(),loc=w.loc.trim();
+const toRow=x=>{if(x?.ref)return{ref:x.ref,inline:!!x.inline};const y=side(typeof x==='string'?{t:x}:x);return{t:y.t,en:y.en||'',loc:x.loc||'',side:!!y.side,sec:x.sec||'',pre:!!x.pre,hot:!!x.hot||y.t.includes('**')}};
+const fromRow=w=>{if(w.ref)return w.inline?{ref:w.ref,inline:true}:{ref:w.ref};let t=w.t.trim().replace(/\s*\n\s*/g,' ');if(!t)return null;if(w.side&&!side({t}).side)t+=' (جانبي)';const en=w.en.trim(),loc=w.loc.trim();
  const hot=w.hot&&!t.includes('**');
  return en||loc||w.sec||w.pre||hot?{t,...(hot&&{hot}),...(loc&&{loc}),...(en&&{en}),...(w.sec&&{sec:w.sec}),...(w.pre&&{pre:true})}:t};
 function edit(o){hush();if(!canEdit()){S={...S,view:'more',tab:'ops',draft:null};draw();scrollTo(0,0);$('l-mail')?.focus();return}
@@ -792,7 +860,7 @@ function drawEdit(m){
    d.menu||d.check||w.ref||w.pre?null:b('عنوان فوقها','إضافة عنوان فوق '+nm,()=>{const old=w.sec;let j=i;while(d.rows[j]&&!d.rows[j].ref&&d.rows[j].sec===old)d.rows[j++].sec='عنوان جديد';rows();const h=$(`h-${i}`);h?.focus();h?.select()}),
    d.menu?null:b('إضافة تحتها','إضافة خطوة بعد '+nm,()=>{d.rows.splice(i+1,0,blank(w.sec));rows(i+1)}),b('مسح','مسح '+nm,()=>{d.rows.splice(i,1);rows()}));
   let body;
-  if(w.ref){const c=byId(w.ref);body=el('div',{className:'ref'},el('b',{},c?.name||'قايمة اتمسحت'),d.menu?null:el('span',{},'قايمة جاهزة، بتتفرد هنا بكل بنودها. عدّل بنودها وأماكنها من «تعديل» جنب اسمها في الإعدادات، وهتظهر في كل عملية هي جواها.'))}
+  if(w.ref){const c=byId(w.ref);body=el('div',{className:'ref'},el('b',{},c?.name||'قايمة اتمسحت'),d.menu?null:el('span',{},'قايمة مشتركة. عدّل بنودها وأماكنها من «تعديل» جنب اسمها في الإعدادات، وهتتغير في كل عملية هي جواها.'),d.menu?null:(()=>{const c=el('input',{type:'checkbox',id:`s-${i}-g`,checked:!w.inline});c.onchange=()=>w.inline=!c.checked;return el('label',{className:'set'},c,el('span',{},'تظهر كعنوان واحد: جاهزة ولا أفتح تفاصيلها'))})())}
   else{const t=bind(el('textarea',{id:`s-${i}-t`,rows:1,ariaLabel:nm,placeholder:'اكتب الخطوة'}),w,'t');
    t.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();d.rows.splice(i+1,0,blank(w.sec));rows(i+1)}};
    const c=el('input',{type:'checkbox',id:`s-${i}-c`,checked:w.side});c.onchange=()=>w.side=c.checked;
