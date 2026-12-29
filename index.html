@@ -85,6 +85,7 @@ div.ln .bx{visibility:hidden}@media(max-width:600px){.sheet .ln{grid-template-co
 .step p.sm{font-size:clamp(20px,2.4vw,30px);margin-top:14px}
 .bar i.p{background:color-mix(in srgb,var(--onfield) 38%,transparent)}
 .ops .pr{display:block;font:600 15px/1.5 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+form .set input[type=number]{width:90px;height:44px;padding:6px 10px;flex:none}
 .nh{display:flex;gap:10px}.nh textarea{font-weight:700;font-size:21px;border:0;padding:0;min-height:36px;margin:0}.del{min-height:36px;padding:2px 12px;margin:0 10px 8px;font-size:15px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .acct{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 form.acct{display:grid}.acct p{margin:0;font-size:16px}
@@ -469,9 +470,9 @@ const readDay=(d=new Date().getDay())=>{const o=own.find(o=>o.table);if(!o)retur
 /* Ticks live apart from the list itself. The clinic charges on Saturday, so they start over each Saturday. */
 let state={};
 const week=()=>{const d=new Date;d.setDate(d.getDate()-(d.getDay()+1)%7);return[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')};
-/* On an operation the ticks belong to one case: they last half an hour after the latest one, or until "حالة جديدة". */
-const KEEP=30*6e4;
-const ticks=id=>{const s=state[id];return!s?[]:byId(id)?.check?s.week===week()?s.done:[]:Date.now()-(s.at||0)<KEEP?s.done:[]};
+/* On an operation the ticks belong to one case: they last half an hour after the latest one (or the operation's own mins), or until "حالة جديدة". */
+const KEEP=30;
+const ticks=id=>{const s=state[id];return!s?[]:byId(id)?.check?s.week===week()?s.done:[]:Date.now()-(s.at||0)<(byId(id)?.mins||KEEP)*6e4?s.done:[]};
 // An open screen clears itself too when the half hour ends.
 let alive=[];setInterval(()=>{const now=Object.keys(state).filter(k=>ticks(k).length),gone=alive.some(k=>!now.includes(k));alive=now;if(gone)S.view==='paper'?showTicks():/run|home|check/.test(S.view)&&draw()},5000);
 const busy={};let line=Promise.resolve();
@@ -679,7 +680,7 @@ const fromRow=w=>{if(w.ref)return{ref:w.ref};let t=w.t.trim().replace(/\s*\n\s*/
  return en||loc||w.sec||w.pre||hot?{t,...(hot&&{hot}),...(loc&&{loc}),...(en&&{en}),...(w.sec&&{sec:w.sec}),...(w.pre&&{pre:true})}:t};
 function edit(o){hush();if(!canEdit()){S={...S,view:'more',tab:'ops',draft:null};draw();scrollTo(0,0);$('l-mail')?.focus();return}
  if(o?.table){S={view:'table',op:o.id,step:0,draft:null,edit:true};draw();scrollTo(0,0);return}
- S={...S,view:'edit',draft:o?{id:o.id,at:o.at,name:o.name,al:(o.aliases||[]).join('، '),color:hex(o.color)||'',hide:!!o.hide,stages:!!o.stages,menu:!!o.kids,check:!!o.check,rows:o.kids?o.kids.map(ref=>({ref})):o.steps.map(toRow)}:{id:null,name:'',al:'',color:'',hide:false,rows:[toRow('')]}};draw();scrollTo(0,0);if(!o)$('f-name').focus()}
+ S={...S,view:'edit',draft:o?{id:o.id,at:o.at,name:o.name,al:(o.aliases||[]).join('، '),color:hex(o.color)||'',hide:!!o.hide,mins:o.mins||KEEP,stages:!!o.stages,menu:!!o.kids,check:!!o.check,rows:o.kids?o.kids.map(ref=>({ref})):o.steps.map(toRow)}:{id:null,name:'',al:'',color:'',hide:false,mins:KEEP,rows:[toRow('')]}};draw();scrollTo(0,0);if(!o)$('f-name').focus()}
 function drawEdit(m){
  const d=S.draft,msg=el('p',{role:'alert',hidden:true,style:'margin:0;font-weight:600'}),bind=(e,o,k)=>{e.value=o[k];e.oninput=()=>{o[k]=e.value;if(e.tagName==='TEXTAREA')fit(e)};return e};
  const back=()=>{S={...S,view:'more',tab:'ops',draft:null};draw();scrollTo(0,0)},say=t=>{msg.hidden=false;msg.textContent=t};
@@ -712,14 +713,15 @@ function drawEdit(m){
   el('label',{},'اسم العملية',bind(el('input',{id:'f-name',autocomplete:'off'}),d,'name')),
   el('label',{},'أسماء تانية ممكن تناديها بيها',el('small',{},'اختياري، افصل بينهم بفاصلة. الاسم الإنجليزي اكتبه زي ما بيتنطق بالعربي.'),bind(el('input',{id:'f-al',autocomplete:'off'}),d,'al')),
   el('div',{className:'sub opt'},(()=>{const i=el('input',{type:'color',id:'f-col',value:d.color||'#d6efed'}),x=el('button',{type:'button',hidden:!d.color,onclick:()=>{d.color='';x.hidden=true;i.value='#d6efed'}},'اللون الأصلي');i.oninput=()=>{d.color=i.value;x.hidden=false};return el('span',{className:'set'},el('label',{htmlFor:'f-col'},'لون العملية'),i,x)})(),
+   d.menu||d.check?null:(()=>{const i=el('input',{type:'number',id:'f-mins',min:5,max:720,step:5,value:d.mins});i.oninput=()=>d.mins=+i.value;return el('span',{className:'set'},el('label',{htmlFor:'f-mins'},'العلامات تتمسح بعد آخر علامة بـ'),i,el('span',{},'دقيقة'))})(),
    ...[['hide','مش ظاهرة على الشاشة الرئيسية (تتفتح بالاسم أو من جوه عملية تانية)'],...(d.menu?[['stages','مراحل ورا بعض بالترتيب']]:[])].map(([k,t])=>{const c=el('input',{type:'checkbox',id:'f-'+k,checked:!!d[k]});c.onchange=()=>d[k]=c.checked;return el('label',{className:'set'},c,el('span',{},t))})),
   el('div',{},el('h2',{},d.menu?'العمليات اللي جواها':d.check?'الأجهزة':'الخطوات'),d.rows.some(w=>w.t?.includes('**'))?el('p',{className:'note',style:'margin:4px 0'},'الكلام اللي بين ** و ** بيظهر بالأحمر على الشاشة.'):null),box,
   el('div',{className:'acts'},d.menu?null:el('button',{type:'button',id:'addstep',onclick:()=>{d.rows.push(blank(d.rows.at(-1)?.sec));rows(d.rows.length-1)}},d.check?'إضافة جهاز':'إضافة خطوة في الآخر'),d.check?null:pick),
   el('div',{className:'acts save'},el('button',{className:'main',type:'submit'},'حفظ'),el('button',{type:'button',id:'f-cancel',onclick:back},'إلغاء'),d.id?del:null,msg));
  f.onsubmit=async e=>{e.preventDefault();
-  const name=d.name.trim(),list=d.rows.map(fromRow).filter(Boolean),{id:_,steps:_s,kids:_k,color:_c,hide:_h,stages:_g,...keep}=byId(d.id)||{};
+  const name=d.name.trim(),list=d.rows.map(fromRow).filter(Boolean),{id:_,steps:_s,kids:_k,color:_c,hide:_h,stages:_g,mins:_m,...keep}=byId(d.id)||{};
   if(!name||!list.length)return say(!name?'اكتب اسم العملية.':'لازم خطوة واحدة على الأقل.');
-  try{await store({...keep,name,...(d.color&&{color:d.color}),...(d.hide&&{hide:true}),...(d.stages&&{stages:true}),aliases:d.al.split(/[،,\n]/).map(s=>s.trim()).filter(Boolean),...(d.menu?{kids:list.map(x=>x.ref)}:{steps:list}),at:d.at??Date.now()},d.id||'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));back()}
+  try{await store({...keep,name,...(d.color&&{color:d.color}),...(d.hide&&{hide:true}),...(d.mins>0&&d.mins!==KEEP&&{mins:Math.min(720,d.mins)}),...(d.stages&&{stages:true}),aliases:d.al.split(/[،,\n]/).map(s=>s.trim()).filter(Boolean),...(d.menu?{kids:list.map(x=>x.ref)}:{steps:list}),at:d.at??Date.now()},d.id||'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));back()}
   catch(e){say(why(e,'الحفظ منفعش. اللي كتبته لسه موجود، جرّب تاني.'))}};
  const places=[...new Set(own.flatMap(o=>o.steps||[]).map(x=>x?.loc).filter(Boolean))];
  f.append(el('datalist',{id:'places'},...places.map(value=>el('option',{value}))));
