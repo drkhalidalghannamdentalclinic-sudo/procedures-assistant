@@ -469,8 +469,11 @@ const readDay=(d=new Date().getDay())=>{const o=own.find(o=>o.table);if(!o)retur
 /* Ticks live apart from the list itself. The clinic charges on Saturday, so they start over each Saturday. */
 let state={};
 const week=()=>{const d=new Date;d.setDate(d.getDate()-(d.getDay()+1)%7);return[d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')};
-/* On an operation the ticks belong to one case: they last 10 hours after the latest one, or until "حالة جديدة". */
-const ticks=id=>{const s=state[id];return!s?[]:byId(id)?.check?s.week===week()?s.done:[]:Date.now()-(s.at||0)<36e6?s.done:[]};
+/* On an operation the ticks belong to one case: they last half an hour after the latest one, or until "حالة جديدة". */
+const KEEP=30*6e4;
+const ticks=id=>{const s=state[id];return!s?[]:byId(id)?.check?s.week===week()?s.done:[]:Date.now()-(s.at||0)<KEEP?s.done:[]};
+// An open screen clears itself too when the half hour ends.
+let alive=[];setInterval(()=>{const now=Object.keys(state).filter(k=>ticks(k).length),gone=alive.some(k=>!now.includes(k));alive=now;if(gone)S.view==='paper'?showTicks():/run|home|check/.test(S.view)&&draw()},5000);
 const busy={};let line=Promise.resolve();
 function setTicks(id,done){
  state={...state,[id]:byId(id)?.check?{week:week(),done}:{at:Date.now(),done}};if(!db){ls.set('state',state);return}
