@@ -34,6 +34,7 @@ main{flex:1;display:flex;flex-direction:column}
 #warn{background:var(--hot);color:var(--onhot)}#warn p{margin:0;padding-block:10px}
 </style>
 <div id="voice" data-s="off"><div class="wrap"><i id="dot"></i><div id="say" role="status"><b id="st">الاستماع مقفول</b><span id="heard">دوس مرة واحدة وبعدها كله بالصوت</span></div><button id="timer" class="main" hidden></button><claude-share></claude-share><button id="mic" class="main">ابدأ الاستماع</button></div></div>
+<div id="nov" hidden><div class="wrap"><p id="novt"></p><button id="novx">تمام</button></div></div>
 <div id="warn" hidden><div class="wrap"><p id="warnt"></p></div></div>
 <main id="main"><p class="wrap" style="padding-top:30px">بحمّل العمليات…</p></main>
 <style>
@@ -91,6 +92,8 @@ form .set input[type=number]{width:90px;height:44px;padding:6px 10px;flex:none}
 .gln .e3{display:block;font-size:15px;font-weight:400;color:var(--mute)}.gate p.q{font-size:clamp(22px,2.8vw,38px);margin-top:12px;opacity:.92}
 .gln{display:flex;border-bottom:1px solid var(--line);align-items:center;gap:10px;background:color-mix(in srgb,var(--soft) 45%,transparent)}.gln .ln{border:0;flex:1}.gln .tx{font-weight:700}.gln>button:last-child{flex:none}@media(max-width:600px){.gln{gap:4px}.gln>button:last-child{padding:6px 10px;font-size:15px}.kids{padding-inline-start:4px;margin-inline-start:4px}}
 .ln[aria-checked=mixed] .bx{background:var(--soft);color:var(--num)}.kids{border-inline-start:5px solid var(--soft);padding-inline-start:12px;margin-inline-start:14px}
+#nov{background:var(--soft);color:var(--onsoft)}#nov .wrap{display:flex;align-items:center;gap:14px;padding-block:8px}#nov p{margin:0;flex:1;font-size:16px}#nov button{background:var(--bg);color:var(--ink)}
+.lg{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:15px}.lg div{padding:4px 0;border-bottom:1px solid var(--line)}
 .nh{display:flex;gap:10px}.nh textarea{font-weight:700;font-size:21px;border:0;padding:0;min-height:36px;margin:0}.del{min-height:36px;padding:2px 12px;margin:0 10px 8px;font-size:15px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .acct{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 form.acct{display:grid}.acct p{margin:0;font-size:16px}
@@ -203,7 +206,7 @@ function setUi(part,k,v){const p={...(ui[part]||{})};if(v==null)delete p[k];else
 function saveUi(u){ui=u;applyUi();const say=t=>{const m=$('saved');if(m)m.textContent=t};say('');return uiSaving=uiSaving.then(()=>store({...u,ui:true},'ui')).then(()=>say('اتحفظ'),e=>say(why(e,'متحفظش. جرّب تاني.')))}
 
 /* ---------- Arabic text and numbers ---------- */
-const norm=s=>String(s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/(^| )(ال|لل|و|ل)?(?:ك[وم]{1,2}بو?[زس]ي?[تدط](?:س)?|composites?)(?= |$)/g,'$1$2كومبوزيت');
+const norm=s=>String(s).toLowerCase().replace(/[\u064B-\u0652\u0670\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[^\p{L}\p{N}]+/gu,' ').trim().replace(/(^| )(ال|لل|و|ل)?(?:ك[ومن]{1,3} ?بو? ?[زس]ي[تدط](?:س|ه)?|ك[ومن]{1,3} ?بو ?[زس][تدط]|composites?)(?= |$)/g,'$1$2كومبوزيت');
 const NUM={};
 `واحد واحده الاول الاولي اولي وان one|اتنين اثنين اثنان التانيه الثانيه تانيه ثانيه two|تلاته ثلاثه تلات التالته الثالثه تالته three|اربعه اربع الرابعه رابعه four|خمسه خمس الخامسه خامسه five|سته ست السادسه السته six|سبعه سبع السابعه seven|تمانيه ثمانيه تمنيه التامنه الثامنه eight|تسعه تسع التاسعه nine|عشره عشر العاشره ten|حداشر احداشر|اتناشر اثناشر|تلتاشر تلاتاشر|اربعتاشر|خمستاشر|ستاشر|سبعتاشر|تمنتاشر تمانتاشر|تسعتاشر|عشرين`.split('|').forEach((g,i)=>g.split(' ').forEach(w=>NUM[w]=i+1));
 Object.assign(NUM,{تلاتين:30,ثلاثين:30,اربعين:40,خمسين:50});
@@ -456,6 +459,10 @@ let tts=null,spoken=new Set,quietAt=0,speakId=0,actx;
 const synth=window.speechSynthesis;
 const arVoice=()=>{const v=(synth?.getVoices()||[]).filter(v=>/^ar/i.test(v.lang));return v.find(x=>/EG/i.test(x.lang)&&/natural/i.test(x.name))||v.find(x=>/EG/i.test(x.lang))||v[0]};
 synth?.addEventListener?.('voiceschanged',()=>{});synth?.getVoices();
+/* Reading needs an Arabic voice on the device or in the browser. Without one nothing can be read, so say so, and how to get one. */
+const mute=()=>!arVoice()&&!tts;
+const NOV=()=>'القراءة بالصوت مش شغالة عشان مفيش صوت عربي على الجهاز ده. '+(/Edg\//.test(navigator.userAgent)?'ضيف اللغة العربية (مصر) ومعاها Text-to-speech من إعدادات ويندوز.':/Windows/.test(navigator.userAgent)?'افتح نفس اللينك من متصفح إيدج (Microsoft Edge)، فيه أصوات مصرية جاهزة. أو ضيف العربية (مصر) ومعاها Text-to-speech من إعدادات ويندوز.':'ضيف صوت عربي من إعدادات تحويل النص لكلام على الجهاز.');
+function noVoice(){const s=mute()&&cfg.read&&!cfg.nov;if($('nov').hidden===!s)return;$('novt').textContent=NOV();$('nov').hidden=!s;fitHome()}
 const hush=()=>{speakId++;try{synth?.cancel()}catch{}try{tts?.stop()}catch{}quietAt=Date.now()+700};
 /* Chrome blocks sound (reading and tones) until the page is touched. When listening starts by itself nothing has been touched, but a page
    that holds the microphone open is allowed sound, so it is held until the first touch. Not on Android, where it would cut the recognition off. */
@@ -480,7 +487,7 @@ async function speak(t,delay=0){
   spoken=new Set(norm(line).split(' '));quietAt=Date.now()+3000+line.length*110/cfg.rate;
   if(v)await new Promise(r=>{const u=new SpeechSynthesisUtterance(line);u.voice=v;u.lang=v.lang;u.rate=cfg.rate;u.volume=cfg.vol;u.onend=r;u.onerror=e=>{if(e.error==='not-allowed')warn(LOCKED);r()};window._u=u;synth.speak(u);setTimeout(r,8000+line.length*200)});
   else if(tts)try{await tts.speak(line,{language:'ar',rate:Math.min(1.5,Math.max(.7,cfg.rate))})}catch{return}
-  else{quietAt=0;return}
+  else{quietAt=0;noVoice();return}
   if(id===speakId)quietAt=Date.now()+1200}}
 function tone(f,at=0,len=.16,vol=.12){try{actx??=new AudioContext;if(actx.state==='suspended')actx.resume().catch(()=>{});const s=actx.currentTime+at,o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(vol,s);g.gain.exponentialRampToValueAtTime(.001,s+len);o.connect(g).connect(actx.destination);o.start(s);o.stop(s+len+.01)}catch{}}
 const beep=(f=880)=>tone(f);
@@ -504,19 +511,43 @@ function bar(){const s=!want?'off':asleep?'sleep':'on';$('voice').dataset.s=s;
  $('st').textContent={off:'الاستماع مقفول',sleep:'مستني… قول «كمل» عشان أرجع أسمعك',on:'سامعك'}[s];$('mic').textContent=want?'اقفل الاستماع':'ابدأ الاستماع';$('mic').className=want?'':'main';$('mic').style.color=want?'var(--onsoft)':''}
 const heard=(t,ok)=>{$('heard').textContent=t?(ok?'✓ ':'')+'«'+t+'»':''};
 async function awake(){try{if(want&&document.visibilityState==='visible')lock=await navigator.wakeLock.request('screen')}catch{}}
+/* What reached the program lately, shown in the settings, so a word that is never understood can be tracked down. */
+const LOG=[];const log=(k,t='')=>{LOG.unshift({at:new Date().toLocaleTimeString('ar-EG-u-nu-latn'),k,t});LOG.length=Math.min(LOG.length,40)};
+/* Dental words are English, and the Arabic recognition sometimes returns nothing at all for one said alone ("كومبوزيت"). So when someone spoke and no
+   word came back, the next few seconds are listened to in English, and what is heard there is turned into the Arabic command. */
+const EN=[[/\b(?:post(?:erior)?|back) composite|composite (?:post(?:erior)?|back)\b/,'افتح كومبوزيت خلفي'],[/\b(?:anterior|front) composite|composite (?:anterior|front)\b/,'افتح كومبوزيت أمامي'],[/\bendo\w* composite|composite endo/,'افتح كومبوزيت العصب'],
+ [/compos\w*|compost\w*|com+[ -]?p?o[sz]\w*|combos\w*|come? ?pos\w*|compo\b/,'هنعمل كومبوزيت'],[/pulp capping|pulp cap/,'افتح بالب كابنج'],[/\b(?:endo\w*|root canal)\b/,'افتح حشو العصب'],[/\baccess\b/,'افتح فتح الضرس'],[/wall build|build ?up/,'افتح بناء الحشو'],[/obturation/,'افتح الحشو النهائي'],[/cleaning and shaping|shaping/,'افتح تنظيف القنوات'],
+ [/\bimplants?\b/,'افتح الغرس'],[/scal(?:ing|er)/,'افتح تنظيف الجير'],[/rubber ?dam|robert ?dam/,'افتح ربر دام'],[/fib(?:er|re)|infibra/,'افتح دعامة فيبر'],[/\bposts?\b/,'افتح الدعامة'],[/zircon\w*/,'افتح لصق زيركونيوم'],[/e[ .-]?max|imax/,'افتح لصق إيماكس'],[/temporary|temp crown/,'افتح تركيبة مؤقتة'],[/impression/,'افتح المقاس'],[/ortho\w*|braces/,'افتح أدوات التقويم'],
+ [/\bnext\b/,'التالي'],[/\bback\b|previous/,'ارجع'],[/\bready\b/,'جاهزة'],[/\brepeat\b|again/,'عيد'],[/\bmenu\b|\bhome\b/,'القائمة'],[/\bdone\b/,'خلصت'],[/\bdetails?\b/,'افتح التفاصيل'],[/\bskip\b/,'عدي']];
+const fromEn=t=>{t=t.toLowerCase();return EN.find(([r])=>r.test(t))?.[1]};
+let enNext=false,enAt=0;
 function listen(){
  if(!want||rec||document.visibilityState==='hidden')return;
- const r=rec=new SR,used=new Set;r.lang='ar-EG';r.continuous=!android;r.interimResults=true;r.maxAlternatives=3;
- r.onresult=e=>{fails=0;if($('warnt').textContent!==LOCKED)warn('');for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];
-  if(!x.isFinal){heard(x[0].transcript);continue}
-  if(used.has(i))continue;used.add(i);hear([...x].map(a=>a.transcript))}};
+ const en=enNext;enNext=false;
+ const r=rec=new SR,used=new Set;r.lang=en?'en-US':'ar-EG';r.continuous=!android&&!en;r.interimResults=true;r.maxAlternatives=en?5:3;
+ let spoke=0,got=false,timer1,cap=en&&setTimeout(()=>{try{r.stop()}catch{}},7000);
+ const miss=()=>{clearTimeout(timer1);if(!spoke||got||rec!==r||!want||asleep||Date.now()<quietAt)return;spoke=0;
+  if(en){log('ماتفهمش بالإنجليزي');return}
+  log('صوت من غير كلام مفهوم');
+  // Not more than once in a while: steady noise must not take the Arabic listening away.
+  if(Date.now()-enAt<12000)return;enAt=Date.now();enNext=true;beep(520);$('heard').textContent='سمعت صوت ومقدرتش أفهم الكلمة. قولها تاني';try{r.abort()}catch{}};
+ r.onspeechstart=()=>{spoke=Date.now();got=false;clearTimeout(timer1);timer1=setTimeout(miss,3500)};
+ r.onspeechend=()=>{clearTimeout(timer1);timer1=setTimeout(miss,1300)};
+ r.onnomatch=miss;
+ r.onresult=e=>{fails=0;if($('warnt').textContent!==LOCKED)warn('');for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i],alts=[...x].map(a=>a.transcript.trim()).filter(Boolean);
+  if(!alts.length)continue;got=true;clearTimeout(timer1);
+  if(!x.isFinal){heard(alts[0]);continue}
+  if(used.has(i))continue;used.add(i);
+  if(en){const a=alts.map(fromEn).find(Boolean);log(a?'اتفهم بالإنجليزي':'إنجليزي مش معروف',alts[0]);a?hear([a]):$('heard').textContent='سمعت «'+alts[0]+'» ومفهمتهاش';try{r.stop()}catch{}}
+  else hear(alts)}};
  r.onerror=e=>{
+  if(!/aborted|no-speech/.test(e.error))log('خطأ',e.error);
   if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;warn(OUT)}
   else if(e.error==='audio-capture'){want=false;warn('مفيش ميكروفون متوصل بالجهاز.')}
-  else if(e.error==='language-not-supported'){want=false;warn('المتصفح ده مش بيدعم العربي في الأوامر الصوتية. جرّب كروم.')}
+  else if(e.error==='language-not-supported'&&!en){want=false;warn('المتصفح ده مش بيدعم العربي في الأوامر الصوتية. جرّب كروم.')}
   else if(e.error==='network'){fails++;warn('التعرف على الصوت محتاج إنترنت، والاتصال واقع. بحاول تاني…')}
   bar()};
- r.onend=()=>{if(rec===r)rec=null;if(want)setTimeout(listen,Math.min(200+fails*1500,8000))};
+ r.onend=()=>{clearTimeout(cap);if(!en)miss();clearTimeout(timer1);if(rec===r)rec=null;if(want)setTimeout(listen,Math.min((enNext?60:200)+fails*1500,8000))};
  try{r.start()}catch{rec=null;setTimeout(listen,800)}}
 function toggle(on){
  if(on&&!SR){warn(OUT);return}
@@ -531,7 +562,7 @@ function hear(alts){
  if(Date.now()<quietAt)alts=alts.map(a=>norm(a).split(' ').filter(w=>!spoken.has(w)).join(' ')).filter(Boolean);
  if(!alts.length)return;
  let c=null,t=alts[0];for(const a of alts){const x=parse(a);if(x&&(!c||c.k==='no'&&x.k!=='no'||c.k==='list'&&/^(?:skip|ready|gate)/.test(x.k))){c=x;t=a}}
- heard(t,!!c&&c.k!=='no');if(c)act({...c,t})}
+ log(c&&c.k!=='no'?'اتنفذ':'مش أمر',t);heard(t,!!c&&c.k!=='no');if(c)act({...c,t})}
 
 /* ---------- Actions ---------- */
 const reply=t=>{$('heard').textContent=[].concat(t).join(' ').slice(0,160);speak(t)};
@@ -726,9 +757,9 @@ function drawMore(m){
  else{
   const ph=ui.phrases||[],opts=[...ACTS,...own.filter(o=>o.name).map(o=>['op:'+o.id,'يفتح: '+o.name])],put=L=>saveUi({...ui,phrases:L}).then(()=>0);
   const line=(x,i)=>{const p=el('input',{id:'p-'+i,value:x.p,placeholder:'الكلام اللي بتقوله',disabled:!ok}),a=el('select',{id:'pa-'+i,ariaLabel:'يعمل إيه',disabled:!ok},...opts.map(([v,t])=>el('option',{value:v},t)));a.value=x.a;const ch=()=>{clearTimeout(p.t);return put((ui.phrases||[]).map((y,j)=>j===i?{p:p.value.trim(),a:a.value}:y))};p.onchange=a.onchange=ch;p.oninput=()=>{clearTimeout(p.t);p.t=setTimeout(ch,700)};return el('div',{className:'row ph'},p,a,ok?btn('مسح',()=>{put((ui.phrases||[]).filter((_,j)=>j!==i));draw()}):null)};
-  body=el('div',{className:'more2'},el('section',{},el('h2',{},'الصوت على الجهاز ده'),check('read','يقرا الخطوات بصوت'),check('alert','صوت تنبيه قبل الخطوات المهمة (الحمرا)'),check('wake','ميسمعش الأمر غير لو قلت قبله «يا مساعد»'),btn('جرّب صوت التنبيه',()=>{alertTone();speak(T('impSay'),950)}),
+  body=el('div',{className:'more2'},el('section',{},el('h2',{},'الصوت على الجهاز ده'),check('read','يقرا الخطوات بصوت'),check('alert','صوت تنبيه قبل الخطوات المهمة (الحمرا)'),check('wake','ميسمعش الأمر غير لو قلت قبله «يا مساعد»'),mute()?el('p',{className:'note',style:'font-weight:600'},NOV()):btn('جرّب القراءة',()=>speak('دي تجربة لصوت القراءة')),btn('جرّب صوت التنبيه',()=>{alertTone();speak(T('impSay'),950)}),
     el('h2',{},'أوامر بكلامك انت'),el('p',{className:'note'},'لو فيه كلمة بتقولها والبرنامج مش بيفهمها، اكتبها هنا واختار تعمل إيه. تقدر تكتب كذا كلمة في نفس الخانة وبينهم «أو».'),login(),...ph.map(line),ok?btn('إضافة أمر',()=>{put([...(ui.phrases||[]),{p:'',a:'next'}]);draw();$('p-'+((ui.phrases||[]).length-1))?.focus()},'main',{id:'addph'}):null),
-   el('section',{},el('h2',{},'تقدر تقول إيه'),el('p',{className:'note'},'دي أمثلة. مش لازم نفس الكلام بالحرف.'),el('dl',{},...HELP.map(([a,b])=>el('div',{},el('dt',{},a),el('dd',{},b))))))}
+   el('section',{},el('h2',{},'آخر اللي سمعه البرنامج'),el('p',{className:'note'},'لو قلت حاجة ومحصلش حاجة، شوف هنا وصلت إزاي.'),LOG.length?el('div',{className:'lg'},...LOG.map(x=>el('div',{},`${x.at} — ${x.k}${x.t?': «'+x.t+'»':''}`))):el('p',{},'لسه مفيش.'),el('h2',{},'تقدر تقول إيه'),el('p',{className:'note'},'دي أمثلة. مش لازم نفس الكلام بالحرف.'),el('dl',{},...HELP.map(([a,b])=>el('div',{},el('dt',{},a),el('dd',{},b))))))}
  m.append(el('div',{className:'wrap more'},el('div',{className:'top'},el('h1',{},T('settings')),saved,btn('رجوع للعمليات',()=>act({k:'list'}))),
   el('div',{className:'mode',role:'group',ariaLabel:'أقسام الإعدادات'},...[['ops','العمليات'],['look','الألوان والعناوين'],['voice','الصوت والأوامر']].map(([k,t])=>{const e=btn(t,go(k));e.setAttribute('aria-pressed',tab===k);return e})),body))}
 function draw(){
@@ -921,7 +952,7 @@ async function start(d){
  const c=window.claude;
  if(!c?.use){document.head.append(el('link',{rel:'manifest',href:'manifest.webmanifest'}),el('link',{rel:'icon',href:'icon-192.png'}),el('link',{rel:'apple-touch-icon',href:'icon-192.png'}));await local()}
  else{
-  c.use('tts').then(t=>tts=t,()=>{});
+  c.use('tts').then(t=>{tts=t;noVoice()},()=>{});
   const late=setTimeout(()=>{if(!loaded)warn('التحميل متأخر. اتأكد من الإنترنت أو افتح الصفحة تاني.')},10000);
   try{db=await c.use('db');
    if(!db){clearTimeout(late);await local()}
@@ -930,7 +961,8 @@ async function start(d){
   }catch{clearTimeout(late);await local()}}
  // On its own https address with the mic already allowed, start listening with no touch at all.
  if(SR&&window.top===window)try{if((await navigator.permissions.query({name:'microphone'})).state==='granted'){want=true;await holdMic();want=false;toggle(true)}}catch{}}
-$('mic').onclick=()=>toggle(!want);$('timer').onclick=()=>{timerOff();hush()};
+$('mic').onclick=()=>toggle(!want);$('timer').onclick=()=>{timerOff();hush()};$('novx').onclick=()=>{setCfg('nov',true);noVoice()};
+setTimeout(noVoice,2500);synth?.addEventListener?.('voiceschanged',()=>noVoice());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){listen();awake();if(want)holdMic()}});
 document.addEventListener('keydown',e=>{if(S.view!=='run'||e.target.closest('input,textarea'))return;if(e.key==='ArrowLeft')move(S.step+1);if(e.key==='ArrowRight')move(S.step-1)});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S}));
