@@ -74,6 +74,7 @@ input[type=color]{width:64px;height:44px;padding:4px;border:1.5px solid var(--li
 .red .set span{color:light-dark(var(--red),color-mix(in srgb,var(--red) 55%,#fff));font-weight:600}.red button{min-height:38px;padding:4px 14px;font-size:15px}.opt{gap:10px 28px}
 .st{grid-template-columns:44px minmax(0,1fr)}.st .tools{grid-column:2;flex-wrap:wrap}
 .week .nm{flex:1}.week .nm textarea{font:inherit;font-size:inherit;padding:0;min-height:0}.week .name{padding:0}.week thead .name{padding:12px}.week .name textarea{font-weight:600;font-size:19px}.week .name small{padding:0 12px 8px}
+.ro td,.ro thead th{padding:12px;font-size:18px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}.ro .name.name{padding:12px;font-size:19px}.ro .name small{padding:0}.ro .nt p{margin:4px 0 0;white-space:pre-wrap}
 .nh{display:flex;gap:10px}.nh textarea{font-weight:700;font-size:21px;border:0;padding:0;min-height:36px;margin:0}.del{min-height:36px;padding:2px 12px;margin:0 10px 8px;font-size:15px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
 .acct{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
 form.acct{display:grid}.acct p{margin:0;font-size:16px}
@@ -289,6 +290,7 @@ function parse(raw){
  if(v==='edit')return null;
  const guarded=/run|paper|table|check/.test(v)&&!(v==='run'&&cur()&&S.step>=flat(cur()).length);
  const verb=any('OPEN','GO','EDIT','START','BACK')||has('OPW')&&any('WANT','DO');
+ if(clear&&has('EDIT')&&any('TABLE','DEV'))return{k:'editop',id:own.find(o=>has('TABLE')?o.table:o.check)?.id};
  // Weekly table
  if(has('TABLE')||has('TASKS')||v==='table'){
   const d=dayIn(ws),rest=U.filter(w=>!DAYS.flat().includes(w.replace(/^لل/,'ال'))&&w!=='يوم');
@@ -479,8 +481,9 @@ function act(c){
  if(S.view==='edit')return;
  switch(k){
  case'pick':{beep();const x=byId(c.id);if(x&&c.at&&x.steps&&!x.check){const f=flat(x);open(c.id,Math.min(f.length-1,c.at-1+offs(f)))}else open(c.id,0,!!c.paper);return}
- case'editop':beep();edit(byId(c.id));return;
- case'editcur':beep();if(o)edit(o);else settings('ops');return;
+ // Editing starts from the settings screen only, so a stray word or touch on an open operation changes nothing.
+ case'editop':beep();if(S.view==='more')edit(byId(c.id));else settings('ops');return;
+ case'editcur':beep();settings('ops');return;
  case'amb':beep(600);reply('تقصد '+c.list.map(o=>o.name).join('، ولا ')+'؟');return;
  case'find':{beep();const L=c.list,x=L.find(i=>i.loc);reply(x?`${x.name}، ${T('place')}: ${x.loc}`:`مكان ${L[0].name} لسه مش مكتوب. زوّده من الإعدادات`);return}
  case'week':case'today':case'day':case'note':{beep();const w=own.find(o=>o.table);if(!w)return;if(S.view!=='table'){S={view:'table',op:w.id,step:0,draft:null};draw();scrollTo(0,0)}
@@ -512,7 +515,7 @@ function act(c){
  else if(k==='left')reply(n>=L?'مفيش خطوات فاضلة':`إنت في الخطوة ${n+1-of} من ${L-of}`)}
 
 /* ---------- Screens ---------- */
-const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»'],['القايمة الفرعية','«عدي» يفوّت باقي قايمة زي أدوات العمل الأساسية'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «انزل»، «اطلع»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات»، «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي»'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
+const HELP=[['اختيار العملية','«حشو عادي»، «افتحلي الغرس»، «اعرضلي عملية الدعامة»، «رقم خمسة»، «هات خطوات التعقيم ورقة كاملة»، «افتح ربر دام من الخطوة خمسة»'],['التنقل','«التالي»، «اللي بعدها»، «خلصت»، «ارجع»، «انقل على الخطوة سبعة»، «ارجع خطوتين»، «من الأول»، «آخر خطوة»، «المرحلة اللي بعدها»'],['القايمة الفرعية','«عدي» يفوّت باقي قايمة زي أدوات العمل الأساسية'],['السؤال','«إيه اللي بعدها»، «فاضل كام»، «أنا فين»، «فين»، «فين الكلامب»'],['القراءة','«عيد»، «اقرا الخطوات كلها»، «اسكت»، «اقفل الصوت»، «افتح الصوت»، «علّي الصوت»، «وطّي الصوت»، «أسرع»، «أبطأ»'],['الشاشة','«ارجع للقائمة الرئيسية»، «الورقة»، «خطوة بخطوة»، «كبّر الخط»، «صغّر الخط»، «انزل»، «اطلع»'],['الجدول','«الجدول الأسبوعي»، «مهام النهارده»، «مهام بكرة»، «مهام الأربع»، «المهام الشهرية»'],['الشحن','«الأجهزة المطلوب شحنها»، «الروتاري اتشحن»، «شيل الروتاري»، «فاضل إيه متشحنش»'],['المؤقت','«نبهني بعد 30 ثانية»، «مؤقت دقيقتين»، «فاضل كام في المؤقت»، «وقف المؤقت»'],['التعديل','«الإعدادات» وبعدها «عدّل الغرس»، «ضيف خطوة»، «احفظ»، «الغي». التعديل من شاشة الإعدادات بس'],['الاستماع','«استنى» يبطل ينفذ لحد ما تقول «كمل»، و«اقفل الاستماع» يقفل الميكروفون خالص']];
 const ACTS=[['next','الخطوة اللي بعدها'],['prev','الخطوة اللي قبلها'],['repeat','يعيد القراءة'],['list','القائمة الرئيسية'],['paper','الورقة كاملة'],['steps','خطوة بخطوة'],['skip','يعدي القايمة الفرعية'],['where','مكان الحاجة'],['left','فاضل كام'],['first','أول خطوة'],['last','آخر خطوة'],['readall','يقرا كل الخطوات'],['today','مهام النهارده'],['dev','أجهزة الشحن'],['quiet','يسكت'],['sleep','يستنى'],['more','الإعدادات']];
 const btn=(t,f,c='',p={})=>el('button',{type:'button',className:c,onclick:f,...p},t);
 const paint=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.setProperty('--num',on(c))}return e};
@@ -545,7 +548,7 @@ function drawMore(m){
  m.append(el('div',{className:'wrap more'},el('div',{className:'top'},el('h1',{},T('settings')),saved,btn('رجوع للعمليات',()=>act({k:'list'}))),
   el('div',{className:'mode',role:'group',ariaLabel:'أقسام الإعدادات'},...[['ops','العمليات'],['look','الألوان والعناوين'],['voice','الصوت والأوامر']].map(([k,t])=>{const e=btn(t,go(k));e.setAttribute('aria-pressed',tab===k);return e})),body))}
 function draw(){
- const m=$('main');m.replaceChildren();if(want&&!asleep)$('heard').textContent.startsWith('✓')||($('heard').textContent=hint());
+ pend?.();const m=$('main');m.replaceChildren();if(want&&!asleep)$('heard').textContent.startsWith('✓')||($('heard').textContent=hint());
  if(/run|table|check|paper/.test(S.view)&&!cur()){if(!loaded)return;S.view='home'}
  if(S.view==='edit')return drawEdit(m);
  if(S.view==='run'){
@@ -567,7 +570,7 @@ function draw(){
  if(S.view==='table')return drawTable(m,cur());
  if(S.view==='paper'){
   const o=cur(),f=flat(o),of=offs(f),st=stage(o.id),more=st?.next?[st.next]:(o.then||[]).map(byId).filter(Boolean);let sec='';
-  m.append(el('div',{className:'wrap home'},el('div',{className:'acts bar2'},btn(T('stepwise'),()=>open(o.id),'main'),btn('تعديل',()=>edit(o)),btn(T('menu'),()=>act({k:'list'}))),
+  m.append(el('div',{className:'wrap home'},el('div',{className:'acts bar2'},btn(T('stepwise'),()=>open(o.id),'main'),btn(T('menu'),()=>act({k:'list'}))),
    el('article',{className:'sheet'},paintTop(el('h1',{},st?`${st.g.name}، ${T('stage')} ${st.n}: ${o.name}`:o.name),o),
     ...f.flatMap((x,i)=>{const h=x.sec!==sec?[el('h2',{},x.sec||o.name)]:[];sec=x.sec;
      return[...h,el('div',{className:'ln'+(x.hot?' hotln'+(x.t.includes('**')?'':' all'):'')},el('b',{className:'no'},x.pre?'!':String(i+1-of)),el('div',{},el('span',{className:'tx'},...rich(x.t)),x.hot?el('b',{className:'sd rd'},'مهم'):null,x.side?el('b',{className:'sd'},T('side')):null,x.en?el('span',{className:'e2',dir:'auto'},x.en):null),x.loc?el('span',{className:'lc'},el('small',{},T('place')),x.loc):null)]})),
@@ -578,7 +581,7 @@ function draw(){
   m.append(el('div',{className:'wrap home'},el('div',{className:'top'},el('h1',{},o.name),el('span',{className:'big'},left?`فاضل ${left} من ${L.length}`:T('charged'))),
    el('div',{className:'ops many ticks'},...L.map((x,i)=>{const y=d.includes(x.name),b=el('button',{className:y?'on':'',onclick:()=>tick(o.id,x.name,!y)},el('span',{className:'n big'},y?'✓':String(i+1)),el('span',{className:'t big'},x.name,x.loc?el('small',{},x.loc):null));b.setAttribute('aria-pressed',y);return b})),
    el('p',{className:'note'},T('chargeNote')),
-   el('div',{className:'acts foot'},btn(T('menu'),()=>act({k:'list'})),btn('امسح العلامات',()=>tick(o.id,null)),btn('تعديل',()=>edit(o)))));
+   el('div',{className:'acts foot'},btn(T('menu'),()=>act({k:'list'})),btn('امسح العلامات',()=>tick(o.id,null)))));
   return}
  if(S.view==='more')return drawMore(m);
  const pick=S.view==='pick',list=shown();
@@ -590,28 +593,35 @@ function draw(){
   pick?el('div',{className:'foot'},btn(T('menu'),()=>act({k:'list'}))):null))}
 const paintTop=(e,o)=>{const c=hex(o.color);if(c){e.style.background=c;e.style.color=on(c);e.style.borderRadius='6px';e.style.padding='8px 14px'}return e};
 
-/* ---------- Weekly table: every cell, day and title is typed in directly and saves by itself ---------- */
-let dirty=0,saving=Promise.resolve();
+/* ---------- Weekly table: opened from the lists it is only for reading. From الإعدادات (S.edit) every cell, day and title is typed in and saves by itself ---------- */
+let dirty=0,pend=null,saving=Promise.resolve();
 const cells=()=>[...document.querySelectorAll('#main textarea[data-k]')];
 const at=(t,k)=>{const [a,i,j]=k.split('.');return a==='col'?[t.cols,i]:a==='cell'?[t.rows[i].c,j]:a==='day'?[t.rows[i],'d']:a==='nh'?[t.notes[i],'h']:[t.notes[i],'t']};
 const fit=e=>{e.style.height='0';e.style.height=e.scrollHeight+2+'px'};
 function drawTable(m,o){
+ if(!S.edit||!canEdit()){const t=o.table,now=today(o);
+  m.append(el('div',{className:'wrap home week ro'},el('div',{className:'top'},el('h1',{},o.name)),
+   el('div',{className:'scroll'},el('table',{},el('thead',{},el('tr',{},el('th',{className:'name'},T('day')),...t.cols.map(c=>el('th',{},c)))),
+    el('tbody',{},...t.rows.map(w=>el('tr',{className:w===now?'now':''},el('th',{className:'name'},w.d,w===now?el('small',{},T('today')):null),...t.cols.map((_,j)=>el('td',{},w.c[j]||''))))))),
+   ...t.notes.map(n=>el('section',{className:'nt'},el('h2',{},n.h),el('p',{},n.t))),
+   el('div',{className:'acts foot'},btn(T('menu'),()=>act({k:'list'})),btn('اقرا مهام النهارده',()=>readDay()))));
+  return}
  const t=o.table,now=today(o),msg=el('span',{id:'saved',role:'status'}),id=o.id,ok=canEdit(),g=ok&&S.grid;
  const put=full=>{const {id:_,...doc}=full;own=own.map(x=>x.id===id?{...doc,id}:x);const mine=dirty;return saving=saving.then(()=>store(doc,id)).then(()=>{if(dirty===mine)dirty=0;msg.textContent='اتحفظ'},e=>{msg.textContent=why(e,'متحفظش. اتأكد من الإنترنت وعدّل الخانة تاني.')})};
  const typed=()=>{const full=structuredClone(byId(id));for(const e of cells())if(e.dataset.k==='name'){if(e.value.trim())full.name=e.value.trim()}else{const [a,k]=at(full.table,e.dataset.k);a[k]=e.value}return full};
- const flush=()=>{clearTimeout(dirty);put(typed())};
+ const flush=()=>{pend=null;clearTimeout(dirty);put(typed())};
  // Rows, columns and notes: what is typed is kept, then the shape changes.
- const shape=f=>()=>{clearTimeout(dirty);dirty=dirty||1;const full=typed();f(full.table);put(full);draw()};
+ const shape=f=>()=>{pend=null;clearTimeout(dirty);dirty=dirty||1;const full=typed();f(full.table);put(full);draw()};
  const area=(k,label,v)=>{const e=el('textarea',{rows:1,value:v??(([a,i])=>a[i]||'')(at(t,k)),ariaLabel:label,readOnly:!ok});e.id='t-'+k.replace(/\./g,'-');e.dataset.k=k;
-  e.oninput=()=>{fit(e);msg.textContent='';clearTimeout(dirty);dirty=setTimeout(flush,700)};e.onchange=()=>{if(dirty)flush()};return e};
+  e.oninput=()=>{fit(e);msg.textContent='';clearTimeout(dirty);dirty=setTimeout(flush,700);pend=flush};e.onchange=()=>pend?.();return e};
  const x=(label,f)=>g?btn('مسح',shape(f),'del',{ariaLabel:label}):null;
  m.append(el('div',{className:'wrap home week'},el('div',{className:'top'},el('h1',{className:'nm'},area('name','اسم الجدول',o.name)),msg),
   el('div',{className:'scroll'},el('table',{},el('thead',{},el('tr',{},el('th',{className:'name'},T('day')),...t.cols.map((c,i)=>el('th',{},area('col.'+i,`عنوان عمود ${i+1}`),x(`مسح عمود ${i+1}`,T=>{T.cols.splice(i,1);T.rows.forEach(r=>r.c.splice(i,1))}))))),
    el('tbody',{},...t.rows.map((w,i)=>el('tr',{className:w===now?'now':''},el('th',{className:'name'},area('day.'+i,`اسم اليوم ${i+1}`),w===now?el('small',{},T('today')):null,x(`مسح صف ${w.d}`,T=>T.rows.splice(i,1))),...t.cols.map((_,j)=>el('td',{},area(`cell.${i}.${j}`,`${w.d}، عمود ${j+1}`)))))))),
-  el('p',{className:'note'},ok?'دوس على أي خانة أو عنوان واكتب، والتعديل بيتحفظ لوحده.':'للتعديل، سجّل دخولك من الإعدادات.'),
+  el('p',{className:'note'},'إنت في وضع التعديل. دوس على أي خانة أو عنوان واكتب، والتعديل بيتحفظ لوحده.'),
   ...t.notes.map((n,i)=>el('section',{className:'nt'},el('div',{className:'nh'},area('nh.'+i,`عنوان الملحوظة ${i+1}`),x(`مسح ${n.h}`,T=>T.notes.splice(i,1))),area('note.'+i,n.h))),
   g?el('div',{className:'acts foot'},btn('إضافة عمود',shape(T=>{T.cols.push('');T.rows.forEach(r=>r.c.push(''))})),btn('إضافة صف',shape(T=>T.rows.push({d:'الجمعة',c:T.cols.map(()=>'')}))),btn('إضافة ملحوظة',shape(T=>T.notes.push({h:'ملحوظة',t:''})))):null,
-  el('div',{className:'acts foot'},btn(T('menu'),()=>act({k:'list'})),btn('اقرا مهام النهارده',()=>readDay()),ok?btn(g?'خلصت تعديل الشكل':'إضافة أو مسح صفوف وأعمدة',()=>{if(dirty)flush();S.grid=!g;draw()},'',{id:'grid'}):null)));
+  el('div',{className:'acts save'},btn('خلصت التعديل',()=>{pend?.();S={...S,view:'more',tab:'ops',edit:false,grid:false};draw();scrollTo(0,0)},'main',{id:'tdone'}),btn(g?'خلصت تعديل الشكل':'إضافة أو مسح صفوف وأعمدة',()=>{pend?.();S.grid=!g;draw()},'',{id:'grid'}))));
  cells().forEach(fit)}
 addEventListener('resize',()=>cells().forEach(fit));document.fonts?.ready.then(()=>cells().forEach(fit));
 
@@ -622,8 +632,8 @@ const toRow=x=>{if(x?.ref)return{ref:x.ref};const y=side(typeof x==='string'?{t:
 const fromRow=w=>{if(w.ref)return{ref:w.ref};let t=w.t.trim().replace(/\s*\n\s*/g,' ');if(!t)return null;if(w.side&&!side({t}).side)t+=' (جانبي)';const en=w.en.trim(),loc=w.loc.trim();
  const hot=w.hot&&!t.includes('**');
  return en||loc||w.sec||w.pre||hot?{t,...(hot&&{hot}),...(loc&&{loc}),...(en&&{en}),...(w.sec&&{sec:w.sec}),...(w.pre&&{pre:true})}:t};
-function edit(o){hush();if(o?.table)return open(o.id);
- if(!canEdit()){S={...S,view:'more',tab:'ops',draft:null};draw();scrollTo(0,0);$('l-mail')?.focus();return}
+function edit(o){hush();if(!canEdit()){S={...S,view:'more',tab:'ops',draft:null};draw();scrollTo(0,0);$('l-mail')?.focus();return}
+ if(o?.table){S={view:'table',op:o.id,step:0,draft:null,edit:true};draw();scrollTo(0,0);return}
  S={...S,view:'edit',draft:o?{id:o.id,at:o.at,name:o.name,al:(o.aliases||[]).join('، '),color:hex(o.color)||'',hide:!!o.hide,stages:!!o.stages,menu:!!o.kids,check:!!o.check,rows:o.kids?o.kids.map(ref=>({ref})):o.steps.map(toRow)}:{id:null,name:'',al:'',color:'',hide:false,rows:[toRow('')]}};draw();scrollTo(0,0);if(!o)$('f-name').focus()}
 function drawEdit(m){
  const d=S.draft,msg=el('p',{role:'alert',hidden:true,style:'margin:0;font-weight:600'}),bind=(e,o,k)=>{e.value=o[k];e.oninput=()=>{o[k]=e.value;if(e.tagName==='TEXTAREA')fit(e)};return e};
